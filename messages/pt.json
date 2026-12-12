@@ -2,7 +2,7 @@
   "app": {
     "name": "ClinicFlow",
     "tagline": "Pacientes, pagamentos e caixa para clínicas pequenas, com um assistente de IA que mostra de onde vêm os números.",
-    "demoBanner": "Você está na demo do MVP do ClinicFlow. Os dados são fictícios e voltam ao original a cada 24 horas.",
+    "demoBanner": "Você está numa cópia só sua da demo do MVP do ClinicFlow. Os dados são fictícios e são apagados após 2 horas.",
     "language": "Idioma",
     "logout": "Sair"
   },
@@ -41,7 +41,8 @@
     "invalid": "E-mail ou senha incorretos.",
     "emailTaken": "Já existe uma conta com este e-mail.",
     "tooMany": "Muitas tentativas. Aguarde um minuto e tente de novo.",
-    "demoUnavailable": "A demo não está disponível agora."
+    "demoUnavailable": "A demo não está disponível agora.",
+    "demoBusy": "A demo está cheia agora. Tente de novo em alguns minutos."
   },
   "common": {
     "save": "Salvar",

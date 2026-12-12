@@ -6,9 +6,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { currentLocale } from "@/i18n/server";
 import { auth, requireSession } from "@/lib/auth";
-import { DEMO_ACCOUNTS, demoLocaleOf } from "@/lib/demo";
 import { passwordProblem } from "@/lib/validation";
 import { clientIp } from "@/server/client-ip";
+import { createSandbox, isReservedDemoEmail, SandboxError } from "@/server/demo-sandbox";
 import { hitAll, LIMITS } from "@/server/rate-limit";
 import { type ActionResult, str } from "./result";
 
@@ -57,7 +57,7 @@ export async function signup(_: ActionResult, form: FormData): Promise<ActionRes
   if (!z.email().max(254).safeParse(email).success) fieldErrors.email = "errors.email";
   const pw = passwordProblem(password, email);
   if (pw) fieldErrors.password = pw;
-  if (demoLocaleOf(email)) fieldErrors.email = "auth.emailTaken";
+  if (isReservedDemoEmail(email)) fieldErrors.email = "auth.emailTaken";
   if (Object.keys(fieldErrors).length) return { ok: false, fieldErrors };
   const h = await headers();
   const allowed = await hitAll([
@@ -74,19 +74,19 @@ export async function signup(_: ActionResult, form: FormData): Promise<ActionRes
 }
 
 /**
- * "Try the demo": signs into the shared demo account of the current language (English → US clinic,
- * Portuguese → Brazilian clinic). The password never reaches the browser.
+ * "Try the demo": creates a private copy of the demo clinic for this visitor, in the current language
+ * (English → US clinic, Portuguese → Brazilian clinic), and signs into it. The copy is deleted after
+ * two hours, so nothing a visitor changes reaches anyone else.
  */
 export async function loginDemo(): Promise<ActionResult> {
-  const password = process.env.DEMO_USER_PASSWORD;
-  if (!password) return { ok: false, error: "auth.demoUnavailable" };
   const h = await headers();
   if (!(await hitAll([[["demo-ip", clientIp(h)], LIMITS.demoPerIp]]))) return TOO_MANY;
   try {
-    const { email } = DEMO_ACCOUNTS[await currentLocale()];
+    const { email, password } = await createSandbox(await currentLocale());
     await auth.api.signInEmail({ body: { email, password }, headers: h });
   } catch (e) {
-    const r = authError(e);
+    if (e instanceof SandboxError) return { ok: false, error: e.key };
+    const r = e instanceof APIError ? authError(e) : null;
     return r?.error === "auth.tooMany" ? r : { ok: false, error: "auth.demoUnavailable" };
   }
   redirect("/dashboard");
