@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { addDays, isIsoDate, periodRange, todayIn } from "@/lib/dates";
 import { formatMoney, parseMoneyToCents } from "@/lib/money";
-import { ageOn, entryInput, isValidName, normalizeCpf, normalizePhone, passwordProblem, patientInput } from "@/lib/validation";
+import {
+  ageOn,
+  entryInput,
+  isValidName,
+  normalizeCpf,
+  normalizePhone,
+  passwordProblem,
+  patientInput,
+} from "@/lib/validation";
 
 describe("names (legacy rule)", () => {
   it.each(["Ana", "D'Ávila Souza", "Ana-Clara", "John Jr."])("accepts %s", (n) => expect(isValidName(n)).toBe(true));
@@ -31,9 +39,18 @@ describe("CPF", () => {
 describe("patient input", () => {
   const today = "2026-12-12";
   it("hides tax id in English and rejects future birth dates", () => {
-    const r = patientInput("en", today).safeParse({ fullName: "Ana Lima", phone: "+5511999990000", birthDate: "2030-01-01", taxId: "529.982.247-25" });
+    const r = patientInput("en", today).safeParse({
+      fullName: "Ana Lima",
+      phone: "+5511999990000",
+      birthDate: "2030-01-01",
+      taxId: "529.982.247-25",
+    });
     expect(r.success).toBe(false);
-    const ok = patientInput("en", today).parse({ fullName: " Ana  Lima ", phone: "+5511999990000", taxId: "529.982.247-25" });
+    const ok = patientInput("en", today).parse({
+      fullName: " Ana  Lima ",
+      phone: "+5511999990000",
+      taxId: "529.982.247-25",
+    });
     expect(ok.fullName).toBe("Ana Lima");
     expect(ok.taxId).toBeUndefined();
   });
@@ -45,7 +62,14 @@ describe("patient input", () => {
 
 describe("entries", () => {
   it("expenses cannot link a patient", () => {
-    const r = entryInput.safeParse({ type: "expense", date: "2026-01-01", description: "Rent", amountCents: 100, paymentMethod: "pix", patientId: "p1" });
+    const r = entryInput.safeParse({
+      type: "expense",
+      date: "2026-01-01",
+      description: "Rent",
+      amountCents: 100,
+      paymentMethod: "pix",
+      patientId: "p1",
+    });
     expect(r.success).toBe(false);
   });
 });

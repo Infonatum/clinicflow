@@ -7,7 +7,11 @@ describe("assistant token", () => {
     const secret = "x".repeat(40);
     const token = signAssistantToken({ clinic_id: "c1", locale: "en", today: "2026-12-12" }, secret);
     const [body, mac] = token.split(".");
-    expect(createHmac("sha256", secret).update(body ?? "").digest("base64url")).toBe(mac);
+    expect(
+      createHmac("sha256", secret)
+        .update(body ?? "")
+        .digest("base64url"),
+    ).toBe(mac);
     const claims = JSON.parse(Buffer.from(body ?? "", "base64url").toString());
     expect(Object.keys(claims)).toEqual(["clinic_id", "exp", "locale", "today"]);
   });
