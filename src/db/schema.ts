@@ -1,0 +1,210 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+const id = () =>
+  text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID());
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+// ---------------------------------------------------------------- tenancy
+export const clinics = pgTable("clinics", {
+  id: id(),
+  name: text("name").notNull(),
+  isDemo: boolean("is_demo").notNull().default(false),
+  createdAt: createdAt(),
+});
+
+// ---------------------------------------------------------------- Better Auth core tables
+export const user = pgTable(
+  "user",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    clinicId: text("clinic_id")
+      .notNull()
+      .references(() => clinics.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("user_clinic_idx").on(t.clinicId)],
+);
+
+export const session = pgTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    token: text("token").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("session_user_idx").on(t.userId)],
+);
+
+export const account = pgTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("account_user_idx").on(t.userId)],
+);
+
+export const verification = pgTable("verification", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Better Auth rate limiter (database storage: works across serverless instances)
+export const rateLimit = pgTable("rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
+
+// ---------------------------------------------------------------- domain
+export const patients = pgTable(
+  "patients",
+  {
+    id: id(),
+    clinicId: text("clinic_id")
+      .notNull()
+      .references(() => clinics.id, { onDelete: "cascade" }),
+    fullName: text("full_name").notNull(),
+    phone: text("phone").notNull(), // E.164
+    email: text("email"),
+    birthDate: date("birth_date"),
+    taxId: text("tax_id"), // CPF, collected only in Portuguese
+    notes: text("notes"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("patients_clinic_idx").on(t.clinicId), index("patients_clinic_name_idx").on(t.clinicId, t.fullName)],
+);
+
+export const chargeStatus = pgEnum("charge_status", ["open", "paid", "cancelled"]);
+
+export const charges = pgTable(
+  "charges",
+  {
+    id: id(),
+    clinicId: text("clinic_id")
+      .notNull()
+      .references(() => clinics.id, { onDelete: "cascade" }),
+    patientId: text("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    description: text("description").notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    dueDate: date("due_date").notNull(),
+    status: chargeStatus("status").notNull().default("open"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    stripeCheckoutSessionId: text("stripe_checkout_session_id").unique(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("charges_clinic_status_idx").on(t.clinicId, t.status),
+    index("charges_patient_idx").on(t.patientId),
+    check("charges_amount_positive", sql`${t.amountCents} > 0`),
+  ],
+);
+
+export const entryType = pgEnum("entry_type", ["income", "expense"]);
+export const paymentMethod = pgEnum("payment_method", ["card", "cash", "pix"]);
+export const entrySource = pgEnum("entry_source", ["manual", "stripe"]);
+
+export const cashEntries = pgTable(
+  "cash_entries",
+  {
+    id: id(),
+    clinicId: text("clinic_id")
+      .notNull()
+      .references(() => clinics.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    type: entryType("type").notNull(),
+    description: text("description").notNull(),
+    category: text("category").notNull().default(""),
+    amountCents: integer("amount_cents").notNull(),
+    paymentMethod: paymentMethod("payment_method").notNull(),
+    patientId: text("patient_id").references(() => patients.id),
+    chargeId: text("charge_id").references(() => charges.id, { onDelete: "set null" }),
+    source: entrySource("source").notNull().default("manual"),
+    stripeEventId: text("stripe_event_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("entries_clinic_date_idx").on(t.clinicId, t.date),
+    index("entries_charge_idx").on(t.chargeId),
+    index("entries_patient_idx").on(t.patientId),
+    uniqueIndex("entries_stripe_event_uq").on(t.stripeEventId),
+    check("entries_amount_range", sql`${t.amountCents} > 0 AND ${t.amountCents} <= 100000000`),
+    check("entries_links_income_only", sql`${t.type} = 'income' OR (${t.patientId} IS NULL AND ${t.chargeId} IS NULL)`),
+  ],
+);
+
+export const assistantRequests = pgTable(
+  "assistant_requests",
+  {
+    id: id(),
+    clinicId: text("clinic_id")
+      .notNull()
+      .references(() => clinics.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    ipHash: text("ip_hash").notNull(),
+    question: text("question").notNull(),
+    answer: jsonb("answer"),
+    toolCalls: jsonb("tool_calls"),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    latencyMs: integer("latency_ms"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("assistant_clinic_time_idx").on(t.clinicId, t.createdAt),
+    index("assistant_ip_time_idx").on(t.ipHash, t.createdAt),
+  ],
+);
+
+export type Patient = typeof patients.$inferSelect;
+export type Charge = typeof charges.$inferSelect;
+export type CashEntry = typeof cashEntries.$inferSelect;

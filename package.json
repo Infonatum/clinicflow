@@ -1,0 +1,58 @@
+{
+  "name": "clinicflow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:seed": "tsx scripts/seed.ts",
+    "i18n:check": "tsx scripts/check-i18n.ts",
+    "evals": "python -m pytest assistant/evals -q",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run i18n:check"
+  },
+  "dependencies": {
+    "better-auth": "1.7.30",
+    "drizzle-orm": "0.45.4",
+    "lucide-react": "1.91.0",
+    "next": "16.5.1",
+    "next-intl": "4.17.2",
+    "postgres": "4.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "stripe": "23.3.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@faker-js/faker": "10.6.0",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "drizzle-kit": "0.31.11",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.28.2"
+    },
+    "drizzle-kit": {
+      "esbuild": "0.28.2"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+[project]
+name = "clinicflow-assistant"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = [".venv", "node_modules", ".next"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"assistant/tools.py" = ["S608"]  # f-strings only join fixed SQL fragments; values are parameters
+"assistant/evals/*" = ["S"]
+"assistant/tests/*" = ["S"]
+
+[tool.pytest.ini_options]
+testpaths = ["assistant/tests"]
+addopts = "-ra"
