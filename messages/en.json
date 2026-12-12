@@ -9,7 +9,6 @@
   "nav": {
     "dashboard": "Overview",
     "patients": "Patients",
-    "charges": "Outstanding Balances",
     "cash": "Daily Summary",
     "reports": "Reports",
     "settings": "Settings"

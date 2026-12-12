@@ -1,22 +1,26 @@
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { NewChargeButton } from "@/components/ChargeActions";
+import { ChargesTable } from "@/components/ChargesTable";
 import { ReportEntries } from "@/components/ReportEntries";
 import { Empty, PageHeader, Stat } from "@/components/ui";
 import { localeContext } from "@/i18n/server";
 import { requireSession } from "@/lib/auth";
 import { formatter } from "@/lib/format";
 import { financialSummary, listCharges } from "@/server/data";
+import { formOptions } from "@/server/options";
 
 export default async function Dashboard() {
   const { clinicId } = await requireSession();
   const { locale, today } = await localeContext();
   const t = await getTranslations();
   const f = formatter(locale);
-  const [day, month, open] = await Promise.all([
+  const [day, month, open, options] = await Promise.all([
     financialSummary(clinicId, "day", today),
     financialSummary(clinicId, "month", today),
     listCharges(clinicId, { status: "open" }),
+    formOptions(clinicId, locale),
   ]);
+  const totalOpen = open.reduce((sum, c) => sum + c.remainingCents, 0);
   const overdue = open.filter((c) => c.dueDate < today).length;
   const recent = [...month.entries].reverse().slice(0, 8);
   return (
@@ -26,14 +30,32 @@ export default async function Dashboard() {
         <Stat label={t("dashboard.todayIncome")} value={f.money(day.income)} tone="green" />
         <Stat label={t("dashboard.monthIncome")} value={f.money(month.income)} tone="green" />
         <Stat label={t("dashboard.monthNet")} value={f.money(month.net)} tone={month.net < 0 ? "red" : "neutral"} />
-        <Link href="/charges">
+        <a href="#outstanding">
           <Stat
             label={t("dashboard.openCharges")}
             value={`${open.length} · ${t("dashboard.overdueCount", { count: overdue })}`}
             tone={overdue ? "red" : "neutral"}
           />
-        </Link>
+        </a>
       </div>
+      <section id="outstanding" className="mb-8 scroll-mt-6">
+        <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-bold">{t("charges.title")}</h2>
+            <p className="text-sm text-zinc-500">
+              {t("charges.subtitle")} {t("charges.totalOpen")}: {f.money(totalOpen)}
+            </p>
+          </div>
+          <NewChargeButton patients={options.patients} today={today} />
+        </div>
+        {open.length === 0 ? (
+          <Empty>{t("charges.noneOpen")}</Empty>
+        ) : (
+          <div className="card p-0">
+            <ChargesTable rows={open} locale={locale} today={today} />
+          </div>
+        )}
+      </section>
       <h2 className="mb-2 font-bold">{t("dashboard.recent")}</h2>
       {recent.length === 0 ? (
         <Empty>{t("common.none")}</Empty>

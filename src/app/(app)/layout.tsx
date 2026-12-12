@@ -1,4 +1,4 @@
-import { Banknote, BarChart3, LayoutDashboard, LogOut, Receipt, Settings, Users } from "lucide-react";
+import { Banknote, BarChart3, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { logout } from "@/actions/auth";
@@ -12,10 +12,8 @@ export const dynamic = "force-dynamic";
 const NAV = [
   { href: "/dashboard", key: "dashboard", icon: LayoutDashboard },
   { href: "/patients", key: "patients", icon: Users },
-  { href: "/charges", key: "charges", icon: Receipt },
   { href: "/cash", key: "cash", icon: Banknote },
   { href: "/reports", key: "reports", icon: BarChart3 },
-  { href: "/settings", key: "settings", icon: Settings },
 ] as const;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -44,6 +42,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </nav>
         <div className="hidden space-y-3 px-5 py-4 md:absolute md:bottom-0 md:block">
           <LocaleSwitcher />
+          <Link href="/settings" className="btn-ghost px-0 text-zinc-500">
+            <Settings className="size-4" aria-hidden /> {t("nav.settings")}
+          </Link>
           <form action={logout}>
             <button type="submit" className="btn-ghost px-0 text-zinc-500">
               <LogOut className="size-4" aria-hidden /> {t("app.logout")}
@@ -59,6 +60,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         )}
         <div className="no-print flex justify-end gap-3 px-6 pt-3 md:hidden">
           <LocaleSwitcher />
+          <Link href="/settings" className="btn-ghost px-2" aria-label={t("nav.settings")}>
+            <Settings className="size-4" aria-hidden />
+          </Link>
           <form action={logout}>
             <button type="submit" className="btn-ghost">
               {t("app.logout")}
