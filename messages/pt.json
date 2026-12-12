@@ -228,6 +228,8 @@
     "demoPassword": "A conta demo é compartilhada por todos os visitantes, então a senha dela não pode ser alterada."
   },
   "errors": {
+    "quota": "Esta clínica atingiu o limite de registros. Apague registros antigos para incluir novos.",
+    "tooMany": "Muitas alterações em pouco tempo. Aguarde um minuto e tente de novo.",
     "required": "Campo obrigatório.",
     "tooLong": "Texto muito longo.",
     "name": "Use pelo menos 2 letras, sem números.",

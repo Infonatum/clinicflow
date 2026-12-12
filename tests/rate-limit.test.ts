@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { clientIp } from "@/server/client-ip";
 
 describe("clientIp", () => {
@@ -11,10 +11,16 @@ describe("clientIp", () => {
   });
 });
 
-describe.skipIf(!process.env.DATABASE_URL)("rate limit (database)", async () => {
-  const { db } = await import("@/db");
-  const { hit, hitAll } = await import("@/server/rate-limit");
+describe.skipIf(!process.env.DATABASE_URL)("rate limit (database)", () => {
+  let db: typeof import("@/db")["db"];
+  let hit: typeof import("@/server/rate-limit")["hit"];
+  let hitAll: typeof import("@/server/rate-limit")["hitAll"];
   const tag = `test-${crypto.randomUUID()}`;
+
+  beforeAll(async () => {
+    ({ db } = await import("@/db"));
+    ({ hit, hitAll } = await import("@/server/rate-limit"));
+  });
 
   afterAll(async () => {
     await db.execute(sql`DELETE FROM app_rate_limits`);

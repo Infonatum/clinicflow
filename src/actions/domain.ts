@@ -8,7 +8,16 @@ import { requireSession } from "@/lib/auth";
 import { parseMoneyToCents } from "@/lib/money";
 import { chargeInput, entryInput, patientInput } from "@/lib/validation";
 import * as data from "@/server/data";
+import { hit, LIMITS } from "@/server/rate-limit";
 import { type ActionResult, fromZod, str } from "./result";
+
+const TOO_MANY = { ok: false, error: "errors.tooMany" } as const;
+
+/** The signed-in clinic, or null when it has made too many changes in the last minute. */
+async function writer() {
+  const session = await requireSession();
+  return (await hit(["writes", session.clinicId], LIMITS.writesPerClinic)) ? session : null;
+}
 
 function ruleError(e: unknown): ActionResult {
   if (e instanceof data.RuleError) return { ok: false, error: e.key };
@@ -18,7 +27,9 @@ function ruleError(e: unknown): ActionResult {
 
 // ---------------------------------------------------------------- patients
 export async function savePatient(_: ActionResult, form: FormData): Promise<ActionResult> {
-  const { clinicId } = await requireSession();
+  const session = await writer();
+  if (!session) return TOO_MANY;
+  const { clinicId } = session;
   const { locale, today } = await localeContext();
   const parsed = patientInput(locale, today).safeParse({
     fullName: str(form, "fullName"),
@@ -42,7 +53,9 @@ export async function savePatient(_: ActionResult, form: FormData): Promise<Acti
 }
 
 export async function archivePatient(id: string, archived: boolean): Promise<ActionResult> {
-  const { clinicId } = await requireSession();
+  const session = await writer();
+  if (!session) return TOO_MANY;
+  const { clinicId } = session;
   try {
     await data.setPatientArchived(clinicId, z.string().min(1).parse(id), archived);
   } catch (e) {
@@ -53,7 +66,9 @@ export async function archivePatient(id: string, archived: boolean): Promise<Act
 }
 
 export async function removePatient(id: string): Promise<ActionResult> {
-  const { clinicId } = await requireSession();
+  const session = await writer();
+  if (!session) return TOO_MANY;
+  const { clinicId } = session;
   try {
     await data.deletePatient(clinicId, z.string().min(1).parse(id));
   } catch (e) {
@@ -65,7 +80,9 @@ export async function removePatient(id: string): Promise<ActionResult> {
 
 // ---------------------------------------------------------------- charges
 export async function saveCharge(_: ActionResult, form: FormData): Promise<ActionResult> {
-  const { clinicId } = await requireSession();
+  const session = await writer();
+  if (!session) return TOO_MANY;
+  const { clinicId } = session;
   const locale = await currentLocale();
   const parsed = chargeInput.safeParse({
     patientId: str(form, "patientId"),
@@ -85,7 +102,9 @@ export async function saveCharge(_: ActionResult, form: FormData): Promise<Actio
 }
 
 export async function cancelCharge(id: string): Promise<ActionResult> {
-  const { clinicId } = await requireSession();
+  const session = await writer();
+  if (!session) return TOO_MANY;
+  const { clinicId } = session;
   try {
     await data.cancelCharge(clinicId, z.string().min(1).parse(id));
   } catch (e) {
@@ -98,7 +117,9 @@ export async function cancelCharge(id: string): Promise<ActionResult> {
 
 // ---------------------------------------------------------------- cash entries
 export async function saveEntry(_: ActionResult, form: FormData): Promise<ActionResult> {
-  const { clinicId } = await requireSession();
+  const session = await writer();
+  if (!session) return TOO_MANY;
+  const { clinicId } = session;
   const { locale, paymentMethods } = await localeContext();
   const method = str(form, "paymentMethod");
   const id = str(form, "id");
@@ -126,7 +147,9 @@ export async function saveEntry(_: ActionResult, form: FormData): Promise<Action
 }
 
 export async function removeEntry(id: string): Promise<ActionResult> {
-  const { clinicId } = await requireSession();
+  const session = await writer();
+  if (!session) return TOO_MANY;
+  const { clinicId } = session;
   try {
     await data.deleteEntry(clinicId, z.string().min(1).parse(id));
   } catch (e) {
@@ -138,7 +161,9 @@ export async function removeEntry(id: string): Promise<ActionResult> {
 
 // ---------------------------------------------------------------- settings
 export async function saveSettings(_: ActionResult, form: FormData): Promise<ActionResult> {
-  const { clinicId, isDemo } = await requireSession();
+  const session = await writer();
+  if (!session) return TOO_MANY;
+  const { clinicId, isDemo } = session;
   if (isDemo) return { ok: false, error: "errors.demoReadOnly" };
   const name = str(form, "name").trim().replace(/\s+/g, " ");
   if (name.length < 2 || name.length > 120) return { ok: false, fieldErrors: { name: "errors.required" } };

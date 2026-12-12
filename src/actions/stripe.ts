@@ -10,6 +10,7 @@ import { settingsFor } from "@/lib/locale";
 import { siteUrl } from "@/lib/site-url";
 import { stripe } from "@/lib/stripe";
 import { getCharge, getClinic } from "@/server/data";
+import { hit, LIMITS } from "@/server/rate-limit";
 
 export type LinkResult = { ok: true; url: string } | { ok: false; error: string };
 
@@ -25,6 +26,9 @@ export async function createPaymentLink(chargeId: string): Promise<LinkResult> {
   const { clinicId } = await requireSession();
   const s = stripe();
   if (!s) return { ok: false, error: "charges.stripeUnavailable" };
+  // Each link is a Stripe API call: cap them per clinic.
+  if (!(await hit(["payment-link", clinicId], LIMITS.paymentLinksPerClinic)))
+    return { ok: false, error: "errors.tooMany" };
   const charge = await getCharge(clinicId, z.string().min(1).parse(chargeId));
   if (charge.status !== "open" || charge.remainingCents <= 0) return { ok: false, error: "errors.chargeCancelled" };
   const locale = await currentLocale();
