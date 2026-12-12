@@ -1,0 +1,364 @@
+import "server-only";
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+import type { Period } from "@/lib/dates";
+import { periodRange } from "@/lib/dates";
+import { chargeState, DEFAULT_CATEGORIES, type EntryType, summarize } from "@/lib/finance";
+
+/**
+ * Data-access layer. Every function takes the clinicId from the server-side session
+ * and filters by it: callers never pass a clinic id that came from the client.
+ */
+const { patients, charges, cashEntries, clinics } = schema;
+
+export class NotFoundError extends Error {}
+export class RuleError extends Error {
+  constructor(public readonly key: string) {
+    super(key);
+  }
+}
+
+// ---------------------------------------------------------------- clinic
+export async function getClinic(clinicId: string) {
+  const c = await db.query.clinics.findFirst({ where: eq(clinics.id, clinicId) });
+  if (!c) throw new NotFoundError("clinic");
+  return c;
+}
+
+export async function renameClinic(clinicId: string, name: string) {
+  await db.update(clinics).set({ name }).where(eq(clinics.id, clinicId));
+}
+
+// ---------------------------------------------------------------- patients
+export type PatientFilter = "active" | "archived" | "all";
+
+export async function listPatients(clinicId: string, q: string, filter: PatientFilter) {
+  const term = q.trim();
+  const digits = term.replace(/\D/g, "");
+  const conds = [eq(patients.clinicId, clinicId)];
+  if (filter === "active") conds.push(isNull(patients.archivedAt));
+  if (filter === "archived") conds.push(isNotNull(patients.archivedAt));
+  if (term) {
+    const like = `%${term.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+    const any = [ilike(patients.fullName, like), ilike(patients.email, like)];
+    if (digits.length >= 3) {
+      const d = `%${digits}%`;
+      any.push(sql`regexp_replace(${patients.phone}, '\\D', '', 'g') LIKE ${d}`);
+      any.push(sql`regexp_replace(coalesce(${patients.taxId}, ''), '\\D', '', 'g') LIKE ${d}`);
+    }
+    const match = or(...any);
+    if (match) conds.push(match);
+  }
+  return db
+    .select()
+    .from(patients)
+    .where(and(...conds))
+    .orderBy(asc(sql`lower(${patients.fullName})`))
+    .limit(500);
+}
+
+export async function getPatient(clinicId: string, patientId: string) {
+  const p = await db.query.patients.findFirst({
+    where: and(eq(patients.clinicId, clinicId), eq(patients.id, patientId)),
+  });
+  if (!p) throw new NotFoundError("patient");
+  return p;
+}
+
+type PatientValues = {
+  fullName: string;
+  phone: string;
+  email: string | null;
+  birthDate: string | null;
+  taxId?: string | null | undefined;
+  notes: string | null;
+};
+
+export async function createPatient(clinicId: string, v: PatientValues) {
+  const [row] = await db
+    .insert(patients)
+    .values({ ...v, taxId: v.taxId ?? null, clinicId })
+    .returning();
+  return row;
+}
+
+export async function updatePatient(clinicId: string, patientId: string, v: PatientValues) {
+  const values: Partial<PatientValues> = { ...v };
+  if (v.taxId === undefined) delete values.taxId; // not shown in this language: keep the stored value
+  const res = await db
+    .update(patients)
+    .set(values)
+    .where(and(eq(patients.clinicId, clinicId), eq(patients.id, patientId)))
+    .returning({ id: patients.id });
+  if (!res.length) throw new NotFoundError("patient");
+}
+
+export async function setPatientArchived(clinicId: string, patientId: string, archived: boolean) {
+  const res = await db
+    .update(patients)
+    .set({ archivedAt: archived ? new Date() : null })
+    .where(and(eq(patients.clinicId, clinicId), eq(patients.id, patientId)))
+    .returning({ id: patients.id });
+  if (!res.length) throw new NotFoundError("patient");
+}
+
+/** Legacy rule: a patient with history (charges or payments) is archived, never deleted. */
+export async function deletePatient(clinicId: string, patientId: string) {
+  await getPatient(clinicId, patientId);
+  const [c] = await db.select({ n: sql<number>`count(*)::int` }).from(charges).where(eq(charges.patientId, patientId));
+  const [e] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(cashEntries)
+    .where(eq(cashEntries.patientId, patientId));
+  if ((c?.n ?? 0) > 0 || (e?.n ?? 0) > 0) throw new RuleError("errors.patientHasHistory");
+  await db.delete(patients).where(and(eq(patients.clinicId, clinicId), eq(patients.id, patientId)));
+}
+
+// ---------------------------------------------------------------- charges
+async function paidByCharge(chargeIds: string[]) {
+  if (!chargeIds.length) return new Map<string, number>();
+  const rows = await db
+    .select({ chargeId: cashEntries.chargeId, paid: sql<number>`sum(${cashEntries.amountCents})::int` })
+    .from(cashEntries)
+    .where(and(inArray(cashEntries.chargeId, chargeIds), eq(cashEntries.type, "income")))
+    .groupBy(cashEntries.chargeId);
+  return new Map(rows.map((r) => [r.chargeId ?? "", r.paid]));
+}
+
+export type ChargeView = typeof charges.$inferSelect & {
+  paidCents: number;
+  remainingCents: number;
+  patientName: string;
+};
+
+export async function listCharges(
+  clinicId: string,
+  opts: { patientId?: string; status?: "open" | "paid" | "cancelled" } = {},
+): Promise<ChargeView[]> {
+  const conds = [eq(charges.clinicId, clinicId)];
+  if (opts.patientId) conds.push(eq(charges.patientId, opts.patientId));
+  if (opts.status) conds.push(eq(charges.status, opts.status));
+  const rows = await db
+    .select({ charge: charges, patientName: patients.fullName })
+    .from(charges)
+    .innerJoin(patients, eq(patients.id, charges.patientId))
+    .where(and(...conds))
+    .orderBy(asc(charges.dueDate), asc(charges.createdAt));
+  const paid = await paidByCharge(rows.map((r) => r.charge.id));
+  return rows.map(({ charge, patientName }) => {
+    const paidCents = paid.get(charge.id) ?? 0;
+    return {
+      ...charge,
+      patientName,
+      paidCents,
+      remainingCents: chargeState(charge.amountCents, paidCents, charge.status).remaining,
+    };
+  });
+}
+
+export async function getCharge(clinicId: string, chargeId: string): Promise<ChargeView> {
+  const rows = await db
+    .select({ charge: charges, patientName: patients.fullName })
+    .from(charges)
+    .innerJoin(patients, eq(patients.id, charges.patientId))
+    .where(and(eq(charges.clinicId, clinicId), eq(charges.id, chargeId)));
+  const row = rows[0];
+  if (!row) throw new NotFoundError("charge");
+  const paidCents = (await paidByCharge([chargeId])).get(chargeId) ?? 0;
+  return {
+    ...row.charge,
+    patientName: row.patientName,
+    paidCents,
+    remainingCents: chargeState(row.charge.amountCents, paidCents, row.charge.status).remaining,
+  };
+}
+
+export async function createCharge(
+  clinicId: string,
+  v: { patientId: string; description: string; amountCents: number; dueDate: string },
+) {
+  const p = await getPatient(clinicId, v.patientId);
+  if (p.archivedAt) throw new RuleError("errors.patientArchived");
+  const [row] = await db
+    .insert(charges)
+    .values({ ...v, clinicId })
+    .returning();
+  return row;
+}
+
+export async function cancelCharge(clinicId: string, chargeId: string) {
+  const c = await getCharge(clinicId, chargeId);
+  if (c.paidCents > 0) throw new RuleError("errors.chargeHasPayments");
+  await db
+    .update(charges)
+    .set({ status: "cancelled" })
+    .where(and(eq(charges.clinicId, clinicId), eq(charges.id, chargeId)));
+}
+
+/** Recomputes a charge's status from its linked income. Runs inside the caller's transaction. */
+async function refreshCharge(tx: Pick<typeof db, "select" | "update">, chargeId: string) {
+  const [c] = await tx.select().from(charges).where(eq(charges.id, chargeId));
+  if (!c || c.status === "cancelled") return;
+  const [p] = await tx
+    .select({ paid: sql<number>`coalesce(sum(${cashEntries.amountCents}), 0)::int` })
+    .from(cashEntries)
+    .where(and(eq(cashEntries.chargeId, chargeId), eq(cashEntries.type, "income")));
+  const state = chargeState(c.amountCents, p?.paid ?? 0, c.status);
+  await tx
+    .update(charges)
+    .set({ status: state.status, paidAt: state.status === "paid" ? (c.paidAt ?? new Date()) : null })
+    .where(eq(charges.id, chargeId));
+}
+
+// ---------------------------------------------------------------- cash entries
+export type EntryValues = {
+  type: EntryType;
+  date: string;
+  description: string;
+  category: string;
+  amountCents: number;
+  paymentMethod: "card" | "cash" | "pix";
+  patientId: string | null;
+  chargeId: string | null;
+  source?: "manual" | "stripe";
+  stripeEventId?: string | null;
+};
+
+async function checkLinks(clinicId: string, v: EntryValues, excludeEntryId?: string) {
+  if (v.type === "expense") return { ...v, patientId: null, chargeId: null };
+  let patientId = v.patientId;
+  if (v.chargeId) {
+    const c = await getCharge(clinicId, v.chargeId);
+    if (c.status === "cancelled") throw new RuleError("errors.chargeCancelled");
+    let remaining = c.remainingCents;
+    if (excludeEntryId) {
+      const [old] = await db
+        .select({ amount: cashEntries.amountCents, chargeId: cashEntries.chargeId })
+        .from(cashEntries)
+        .where(and(eq(cashEntries.id, excludeEntryId), eq(cashEntries.clinicId, clinicId)));
+      if (old?.chargeId === v.chargeId) remaining += old.amount;
+    }
+    if (v.amountCents > remaining) throw new RuleError("errors.overpay");
+    patientId = c.patientId;
+  }
+  if (patientId) await getPatient(clinicId, patientId);
+  return { ...v, patientId };
+}
+
+export async function createEntry(clinicId: string, v: EntryValues) {
+  const values = await checkLinks(clinicId, v);
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(cashEntries)
+      .values({ ...values, clinicId })
+      .returning();
+    if (values.chargeId) await refreshCharge(tx, values.chargeId);
+    return row;
+  });
+}
+
+export async function updateEntry(clinicId: string, entryId: string, v: EntryValues) {
+  const [old] = await db
+    .select()
+    .from(cashEntries)
+    .where(and(eq(cashEntries.clinicId, clinicId), eq(cashEntries.id, entryId)));
+  if (!old) throw new NotFoundError("entry");
+  if (old.source === "stripe") throw new RuleError("errors.stripeEntryReadOnly");
+  const values = await checkLinks(clinicId, v, entryId);
+  await db.transaction(async (tx) => {
+    await tx.update(cashEntries).set(values).where(eq(cashEntries.id, entryId));
+    for (const id of new Set([old.chargeId, values.chargeId])) if (id) await refreshCharge(tx, id);
+  });
+}
+
+export async function deleteEntry(clinicId: string, entryId: string) {
+  const [old] = await db
+    .select()
+    .from(cashEntries)
+    .where(and(eq(cashEntries.clinicId, clinicId), eq(cashEntries.id, entryId)));
+  if (!old) throw new NotFoundError("entry");
+  await db.transaction(async (tx) => {
+    await tx.delete(cashEntries).where(eq(cashEntries.id, entryId));
+    if (old.chargeId) await refreshCharge(tx, old.chargeId);
+  });
+}
+
+export async function listEntries(clinicId: string, opts: { start: string; end: string; patientId?: string }) {
+  const conds = [
+    eq(cashEntries.clinicId, clinicId),
+    gte(cashEntries.date, opts.start),
+    lte(cashEntries.date, opts.end),
+  ];
+  if (opts.patientId) conds.push(eq(cashEntries.patientId, opts.patientId));
+  return db
+    .select({ entry: cashEntries, patientName: patients.fullName })
+    .from(cashEntries)
+    .leftJoin(patients, eq(patients.id, cashEntries.patientId))
+    .where(and(...conds))
+    .orderBy(asc(cashEntries.date), asc(cashEntries.createdAt), asc(cashEntries.id));
+}
+
+export async function patientPayments(clinicId: string, patientId: string) {
+  return db
+    .select()
+    .from(cashEntries)
+    .where(and(eq(cashEntries.clinicId, clinicId), eq(cashEntries.patientId, patientId)))
+    .orderBy(desc(cashEntries.date), desc(cashEntries.createdAt));
+}
+
+export async function categories(clinicId: string) {
+  const used = await db
+    .selectDistinct({ type: cashEntries.type, category: cashEntries.category })
+    .from(cashEntries)
+    .where(eq(cashEntries.clinicId, clinicId));
+  const out = { income: [...DEFAULT_CATEGORIES.income], expense: [...DEFAULT_CATEGORIES.expense] };
+  for (const u of used) if (u.category && !out[u.type].includes(u.category)) out[u.type].push(u.category);
+  return out;
+}
+
+// ---------------------------------------------------------------- reports
+export async function financialSummary(clinicId: string, period: Period, ref: string) {
+  const { start, end } = periodRange(period, ref);
+  const rows = await listEntries(clinicId, { start, end });
+  return summarize(
+    period,
+    ref,
+    rows.map((r) => ({ ...r.entry, patientName: r.patientName })),
+  );
+}
+
+// ---------------------------------------------------------------- Stripe
+/** Idempotent: a webhook event is recorded at most once (unique stripe_event_id). */
+export async function recordStripePayment(p: {
+  eventId: string;
+  clinicId: string;
+  chargeId: string;
+  amountCents: number;
+  date: string;
+}): Promise<"recorded" | "duplicate" | "ignored"> {
+  const charge = await getCharge(p.clinicId, p.chargeId).catch(() => null);
+  if (!charge || p.amountCents <= 0) return "ignored";
+  const linkCharge = charge.status === "open" && p.amountCents <= charge.remainingCents;
+  return db.transaction(async (tx) => {
+    const inserted = await tx
+      .insert(cashEntries)
+      .values({
+        clinicId: p.clinicId,
+        date: p.date,
+        type: "income",
+        description: charge.description,
+        category: "Online payment",
+        amountCents: p.amountCents,
+        paymentMethod: "card",
+        patientId: charge.patientId,
+        chargeId: linkCharge ? charge.id : null,
+        source: "stripe",
+        stripeEventId: p.eventId,
+      })
+      .onConflictDoNothing({ target: cashEntries.stripeEventId })
+      .returning({ id: cashEntries.id });
+    if (!inserted.length) return "duplicate";
+    if (linkCharge) await refreshCharge(tx, charge.id);
+    return "recorded";
+  });
+}
