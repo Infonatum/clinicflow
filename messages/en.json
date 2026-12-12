@@ -2,7 +2,7 @@
   "app": {
     "name": "ClinicFlow",
     "tagline": "Patients, payments and cash flow for small clinics, with an AI assistant that shows its work.",
-    "demoBanner": "You're exploring the ClinicFlow MVP demo. Data is fictitious and resets every 24 hours.",
+    "demoBanner": "You're exploring your own private copy of the ClinicFlow MVP demo. Data is fictitious and is deleted after 2 hours.",
     "language": "Language",
     "logout": "Log out"
   },
@@ -41,7 +41,8 @@
     "invalid": "Email or password is incorrect.",
     "emailTaken": "An account with this email already exists.",
     "tooMany": "Too many attempts. Please wait a minute and try again.",
-    "demoUnavailable": "The demo is not available right now."
+    "demoUnavailable": "The demo is not available right now.",
+    "demoBusy": "The demo is busy right now. Please try again in a few minutes."
   },
   "common": {
     "save": "Save",

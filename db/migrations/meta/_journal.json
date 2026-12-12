@@ -22,6 +22,13 @@
       "when": 1797119621978,
       "tag": "0002_app_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797119760461,
+      "tag": "0003_demo_sandboxes",
+      "breakpoints": true
     }
   ]
 }

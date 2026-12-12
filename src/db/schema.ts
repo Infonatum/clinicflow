@@ -22,12 +22,18 @@ const id = () =>
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
 // ---------------------------------------------------------------- tenancy
-export const clinics = pgTable("clinics", {
-  id: id(),
-  name: text("name").notNull(),
-  isDemo: boolean("is_demo").notNull().default(false),
-  createdAt: createdAt(),
-});
+export const clinics = pgTable(
+  "clinics",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    isDemo: boolean("is_demo").notNull().default(false),
+    // Set only on per-visitor demo sandboxes: the cleanup deletes the clinic (and its user) after this time.
+    demoExpiresAt: timestamp("demo_expires_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("clinics_demo_expires_idx").on(t.demoExpiresAt)],
+);
 
 // ---------------------------------------------------------------- Better Auth core tables
 export const user = pgTable(

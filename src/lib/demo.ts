@@ -1,6 +1,9 @@
 import type { Locale } from "./locale";
 
-/** The shared demo accounts, one per language, each with its own fictitious clinic. */
+/**
+ * The template demo accounts, one per language, each with its own fictitious clinic (seeded daily).
+ * Visitors never use them directly: "Try the demo" copies the clinic into a private sandbox.
+ */
 export const DEMO_ACCOUNTS = {
   en: {
     email: "demo@clinicflow.app",
@@ -22,8 +25,3 @@ export const DEMO_ACCOUNTS = {
 export const DEMO_EMAIL = DEMO_ACCOUNTS.en.email;
 export const DEMO_CLINIC_ID = DEMO_ACCOUNTS.en.clinicId;
 
-export function demoLocaleOf(email: string | null | undefined): Locale | null {
-  if (email === DEMO_ACCOUNTS.en.email) return "en";
-  if (email === DEMO_ACCOUNTS.pt.email) return "pt";
-  return null;
-}
