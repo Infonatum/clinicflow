@@ -186,9 +186,9 @@
     "todayIncome": "Received today",
     "monthIncome": "Received this month",
     "monthNet": "Month balance",
-    "openCharges": "Outstanding balances",
-    "overdueCount": "{count, plural, =0 {none overdue} one {# overdue} other {# overdue}}",
-    "recent": "Recent Transactions"
+    "openCharges": "Open charges",
+    "overdueCharges": "Overdue charges",
+    "today": "Today's Transactions"
   },
   "assistant": {
     "title": "Ask AI",

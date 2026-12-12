@@ -187,8 +187,8 @@
     "monthIncome": "Recebido no mês",
     "monthNet": "Saldo do mês",
     "openCharges": "Cobranças em aberto",
-    "overdueCount": "{count, plural, =0 {nenhuma vencida} one {# vencida} other {# vencidas}}",
-    "recent": "Últimos lançamentos"
+    "overdueCharges": "Cobranças vencidas",
+    "today": "Lançamentos de hoje"
   },
   "assistant": {
     "title": "Pergunte às finanças",
