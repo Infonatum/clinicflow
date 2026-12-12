@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
+import { CashBook } from "@/components/CashBook";
 import { NewChargeButton } from "@/components/ChargeActions";
 import { ChargesTable } from "@/components/ChargesTable";
-import { ReportEntries } from "@/components/ReportEntries";
 import { Empty, PageHeader, Stat } from "@/components/ui";
 import { localeContext } from "@/i18n/server";
 import { requireSession } from "@/lib/auth";
@@ -22,7 +22,6 @@ export default async function Dashboard() {
   ]);
   const totalOpen = open.reduce((sum, c) => sum + c.remainingCents, 0);
   const overdue = open.filter((c) => c.dueDate < today).length;
-  const recent = [...month.entries].reverse().slice(0, 8);
   return (
     <>
       <PageHeader title={t("dashboard.title")} subtitle={`${f.date(today)} · ${f.weekday(today)}`} />
@@ -37,6 +36,17 @@ export default async function Dashboard() {
           <Stat label={t("dashboard.overdueCharges")} value={String(overdue)} tone={overdue ? "red" : "neutral"} />
         </a>
       </div>
+      <section className="mb-8">
+        <CashBook
+          title={t("dashboard.today")}
+          day={today}
+          rows={day.entries.map((e) => ({
+            ...e,
+            patientName: (e as { patientName?: string | null }).patientName ?? null,
+          }))}
+          {...options}
+        />
+      </section>
       <section id="outstanding" className="mb-8 scroll-mt-6">
         <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -55,14 +65,6 @@ export default async function Dashboard() {
           </div>
         )}
       </section>
-      <h2 className="mb-2 font-bold">{t("dashboard.recent")}</h2>
-      {recent.length === 0 ? (
-        <Empty>{t("common.none")}</Empty>
-      ) : (
-        <div className="card p-0">
-          <ReportEntries rows={recent} />
-        </div>
-      )}
     </>
   );
 }
