@@ -62,8 +62,10 @@ Browser ──► Next.js 16 (App Router, TS strict) on Vercel
 Choices:
 - **Next.js 16** App Router, React 19, TypeScript `strict`, Tailwind CSS + shadcn/ui, Zod for every input.
 - **Postgres on Neon** (Vercel Marketplace), **Drizzle ORM** with SQL migrations in `db/migrations`.
-- **Better Auth** for email + password (Auth.js-equivalent, Drizzle adapter, DB sessions). *Alternative: Auth.js v5
-  Credentials provider if you prefer the name in the brief.*
+- **Better Auth** for email + password (Auth.js-equivalent, Drizzle adapter, DB sessions), **pinned to exactly
+  `1.7.30`** (no `^`/`~`). On 2026-12-12 the npm/GitHub advisory database listed no advisory affecting 1.7.30; all 16
+  known advisories were fixed in ≤1.6.13. Core email + password only: no OIDC/OAuth provider, MCP, API-key, 2FA or
+  organization plugins. Version bumps only after `npm audit` is clean; Dependabot alerts enabled.
 - **Stripe** test mode: Checkout Sessions + signed webhook.
 - **Python 3.12 FastAPI** for the AI assistant and evals (shows Python + TypeScript together).
 - Model: Claude via the Anthropic API, model id from env (`ASSISTANT_MODEL`, default the current Sonnet model).
@@ -303,5 +305,5 @@ Stripe test keys + webhook secret, Anthropic API key. I will never put them in t
 ## 13. Decisions on open points (2026-12-12)
 1. Pix shown only in Portuguese — **yes**.
 2. English time zone — **UTC**.
-3. Better Auth vs Auth.js — *pending*.
+3. **Better Auth**, pinned to an exact version with no known advisories (`1.7.30`).
 4. Eval pass threshold — **100%** of the cases.
