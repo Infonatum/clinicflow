@@ -1,13 +1,6 @@
-import { getTranslations } from "next-intl/server";
-import { AssistantChat } from "@/components/AssistantChat";
-import { PageHeader } from "@/components/ui";
+import { redirect } from "next/navigation";
 
-export default async function AssistantPage() {
-  const t = await getTranslations("assistant");
-  return (
-    <>
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
-      <AssistantChat />
-    </>
-  );
+/** The assistant now lives in the floating "Ask AI" drawer; keep old links working. */
+export default function AssistantPage() {
+  redirect("/dashboard#ask-ai");
 }

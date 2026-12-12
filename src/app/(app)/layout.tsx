@@ -1,16 +1,8 @@
-import {
-  Banknote,
-  BarChart3,
-  LayoutDashboard,
-  LogOut,
-  MessageSquareText,
-  Receipt,
-  Settings,
-  Users,
-} from "lucide-react";
+import { Banknote, BarChart3, LayoutDashboard, LogOut, Receipt, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { logout } from "@/actions/auth";
+import { AssistantLauncher } from "@/components/AssistantLauncher";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { requireSession } from "@/lib/auth";
 import { getClinic } from "@/server/data";
@@ -23,7 +15,6 @@ const NAV = [
   { href: "/charges", key: "charges", icon: Receipt },
   { href: "/cash", key: "cash", icon: Banknote },
   { href: "/reports", key: "reports", icon: BarChart3 },
-  { href: "/assistant", key: "assistant", icon: MessageSquareText },
   { href: "/settings", key: "settings", icon: Settings },
 ] as const;
 
@@ -74,8 +65,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </button>
           </form>
         </div>
-        <main className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-8">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 pt-6 pb-24 md:px-8 md:pt-8">{children}</main>
       </div>
+      <AssistantLauncher />
     </div>
   );
 }
