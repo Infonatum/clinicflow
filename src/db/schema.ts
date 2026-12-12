@@ -103,6 +103,14 @@ export const rateLimit = pgTable("rate_limit", {
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
 
+// App-level rate limits (fixed window), shared by every serverless instance.
+// Better Auth only limits requests to /api/auth/*; server actions that call auth.api are limited here.
+export const appRateLimits = pgTable("app_rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  windowStart: bigint("window_start", { mode: "number" }).notNull(), // epoch ms
+});
+
 // ---------------------------------------------------------------- domain
 export const patients = pgTable(
   "patients",

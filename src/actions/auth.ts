@@ -8,7 +8,11 @@ import { currentLocale } from "@/i18n/server";
 import { auth, requireSession } from "@/lib/auth";
 import { DEMO_ACCOUNTS, demoLocaleOf } from "@/lib/demo";
 import { passwordProblem } from "@/lib/validation";
+import { clientIp } from "@/server/client-ip";
+import { hitAll, LIMITS } from "@/server/rate-limit";
 import { type ActionResult, str } from "./result";
+
+const TOO_MANY: ActionResult = { ok: false, error: "auth.tooMany" };
 
 function authError(e: unknown): ActionResult {
   if (e instanceof APIError) {
@@ -28,8 +32,16 @@ export async function login(_: ActionResult, form: FormData): Promise<ActionResu
     password: str(form, "password"),
   });
   if (!parsed.success) return { ok: false, error: "auth.invalid" };
+  // Better Auth does not rate-limit server-side auth.api calls, so the action limits itself.
+  const h = await headers();
+  const ip = clientIp(h);
+  const allowed = await hitAll([
+    [["login-ip", ip], LIMITS.loginPerIp],
+    [["login-email", parsed.data.email], LIMITS.loginPerEmail],
+  ]);
+  if (!allowed) return TOO_MANY;
   try {
-    await auth.api.signInEmail({ body: parsed.data, headers: await headers() });
+    await auth.api.signInEmail({ body: parsed.data, headers: h });
   } catch (e) {
     return authError(e);
   }
@@ -47,8 +59,14 @@ export async function signup(_: ActionResult, form: FormData): Promise<ActionRes
   if (pw) fieldErrors.password = pw;
   if (demoLocaleOf(email)) fieldErrors.email = "auth.emailTaken";
   if (Object.keys(fieldErrors).length) return { ok: false, fieldErrors };
+  const h = await headers();
+  const allowed = await hitAll([
+    [["signup-ip", clientIp(h)], LIMITS.signupPerIp],
+    [["signup-global"], LIMITS.signupGlobal],
+  ]);
+  if (!allowed) return TOO_MANY;
   try {
-    await auth.api.signUpEmail({ body: { name, email, password }, headers: await headers() });
+    await auth.api.signUpEmail({ body: { name, email, password }, headers: h });
   } catch (e) {
     return authError(e);
   }
@@ -62,9 +80,11 @@ export async function signup(_: ActionResult, form: FormData): Promise<ActionRes
 export async function loginDemo(): Promise<ActionResult> {
   const password = process.env.DEMO_USER_PASSWORD;
   if (!password) return { ok: false, error: "auth.demoUnavailable" };
+  const h = await headers();
+  if (!(await hitAll([[["demo-ip", clientIp(h)], LIMITS.demoPerIp]]))) return TOO_MANY;
   try {
     const { email } = DEMO_ACCOUNTS[await currentLocale()];
-    await auth.api.signInEmail({ body: { email, password }, headers: await headers() });
+    await auth.api.signInEmail({ body: { email, password }, headers: h });
   } catch (e) {
     const r = authError(e);
     return r?.error === "auth.tooMany" ? r : { ok: false, error: "auth.demoUnavailable" };
@@ -100,6 +120,8 @@ export async function changePassword(_: ActionResult, form: FormData): Promise<A
   else if (newPassword === currentPassword) fieldErrors.newPassword = "settings.samePassword";
   if (confirmPassword !== newPassword) fieldErrors.confirmPassword = "settings.passwordMismatch";
   if (Object.keys(fieldErrors).length) return { ok: false, fieldErrors };
+  // Guards the current-password check against guessing from a stolen session.
+  if (!(await hitAll([[["password-change", session.userId], LIMITS.passwordChangePerUser]]))) return TOO_MANY;
   try {
     const h = await headers();
     // Revoke the other sessions separately: changePassword's own revokeOtherSessions rotates the
