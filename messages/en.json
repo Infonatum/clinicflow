@@ -228,6 +228,8 @@
     "demoPassword": "The demo account is shared by every visitor, so its password can't be changed."
   },
   "errors": {
+    "quota": "This clinic reached its limit of records. Delete old records to add new ones.",
+    "tooMany": "Too many changes in a short time. Please wait a minute and try again.",
     "required": "This field is required.",
     "tooLong": "This text is too long.",
     "name": "Use at least 2 letters, without numbers.",

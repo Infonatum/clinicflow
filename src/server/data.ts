@@ -12,6 +12,17 @@ import { chargeState, DEFAULT_CATEGORIES, type EntryType, type PaymentMethod, su
 const { patients, charges, cashEntries, clinics } = schema;
 
 export class NotFoundError extends Error {}
+/**
+ * Per-clinic row caps. They keep one account (or a script) from filling the shared database;
+ * the demo data uses about 40 patients, 16 charges and 2,700 entries.
+ */
+export const QUOTAS = { patients: 500, charges: 2_000, entries: 6_000 } as const;
+
+async function checkQuota(table: typeof patients | typeof charges | typeof cashEntries, clinicId: string, max: number) {
+  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(table).where(eq(table.clinicId, clinicId));
+  if ((row?.n ?? 0) >= max) throw new RuleError("errors.quota");
+}
+
 export class RuleError extends Error {
   constructor(public readonly key: string) {
     super(key);
@@ -75,6 +86,7 @@ type PatientValues = {
 };
 
 export async function createPatient(clinicId: string, v: PatientValues) {
+  await checkQuota(patients, clinicId, QUOTAS.patients);
   const [row] = await db
     .insert(patients)
     .values({ ...v, taxId: v.taxId ?? null, clinicId })
@@ -179,6 +191,7 @@ export async function createCharge(
 ) {
   const p = await getPatient(clinicId, v.patientId);
   if (p.archivedAt) throw new RuleError("errors.patientArchived");
+  await checkQuota(charges, clinicId, QUOTAS.charges);
   const [row] = await db
     .insert(charges)
     .values({ ...v, clinicId })
@@ -246,6 +259,7 @@ async function checkLinks(clinicId: string, v: EntryValues, excludeEntryId?: str
 }
 
 export async function createEntry(clinicId: string, v: EntryValues) {
+  await checkQuota(cashEntries, clinicId, QUOTAS.entries);
   const values = await checkLinks(clinicId, v);
   return db.transaction(async (tx) => {
     const [row] = await tx
