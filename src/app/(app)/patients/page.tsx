@@ -1,4 +1,4 @@
-import { Plus, Search } from "lucide-react";
+import { Pencil, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Badge, Empty, PageHeader } from "@/components/ui";
@@ -65,6 +65,9 @@ export default async function PatientsPage({
                 <th className="th">{t("birthDate")}</th>
                 <th className="th">{t("email")}</th>
                 <th className="th">{t("since")}</th>
+                <th className="th">
+                  <span className="sr-only">{tc("actions")}</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -82,6 +85,16 @@ export default async function PatientsPage({
                   </td>
                   <td className="td">{p.email ?? "—"}</td>
                   <td className="td">{f.date(p.createdAt.toISOString().slice(0, 10))}</td>
+                  <td className="td text-right">
+                    <Link
+                      href={`/patients/${p.id}/edit`}
+                      className="btn-ghost px-2"
+                      aria-label={`${tc("edit")} ${p.fullName}`}
+                      title={tc("edit")}
+                    >
+                      <Pencil className="size-4" aria-hidden />
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
