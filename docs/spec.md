@@ -72,13 +72,15 @@ Choices:
   organization plugins. Version bumps only after `npm audit` is clean; Dependabot alerts enabled.
 - **Stripe** test mode: Checkout Sessions + signed webhook.
 - **Python 3.12 FastAPI** for the AI assistant and evals (shows Python + TypeScript together).
-- Model: Claude via the Anthropic API, model id from env (`ASSISTANT_MODEL`, default the current Sonnet model).
+- Model: Claude via the Anthropic API, model id from env (`ASSISTANT_MODEL`, default `claude-opus-5-5`, with server-side refusal
+  fallbacks). Figures that don't match a tool output are retried once, then shown as unverified with low confidence.
 - Monorepo layout:
 
 ```
-apps/web/          Next.js app
-services/assistant/ FastAPI app, tools, prompts, evals (pytest)
-db/                Drizzle schema, migrations, seed
+src/               Next.js app (app, components, server, lib, db schema)
+assistant/         FastAPI app, tools, prompts, tests and evals (pytest)
+api/index.py       Vercel Python entry point
+db/migrations/     Drizzle migrations (seed in src/server/seed.ts)
 mcp/               MCP server (demo DB + evals)
 .claude/           settings, hooks, agents, skills
 docs/              extraction.md, spec.md, decisions
