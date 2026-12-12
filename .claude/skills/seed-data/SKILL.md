@@ -6,7 +6,7 @@ description: Change or extend ClinicFlow's fictitious demo data (src/server/seed
 
 # Changing the demo seed
 
-The demo clinic ("Sunrise Clinic", id `00000000-0000-4000-8000-000000000001`) is rebuilt from
+The demo clinic ("Infonatum Clinic", id `00000000-0000-4000-8000-000000000001`) is rebuilt from
 `src/server/seed.ts` every day by the `/api/cron/reset-demo` cron and by `npm run db:seed`.
 
 ## Rules

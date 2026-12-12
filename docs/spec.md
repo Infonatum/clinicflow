@@ -280,7 +280,7 @@ One server function `getFinancialSummary(period: 'day' | 'month' | 'year', date)
 
 ## 6. Demo data and reset
 
-- `db/seed.ts` (deterministic, faker with fixed seed): demo clinic "Sunrise Clinic", ~40 fictitious patients,
+- `db/seed.ts` (deterministic, faker with fixed seed): demo clinic "Infonatum Clinic", ~40 fictitious patients,
   14 months of entries (income from consultations/procedures/product sales by card/cash/check/ACH/Zelle-Venmo/HSA-FSA; monthly rent,
   utilities, salaries, supplies, taxes), ~12 open charges (some overdue), a few archived patients.
 - Dates are generated **relative to today**; `SEED_REFERENCE_DATE` freezes them for evals.
