@@ -283,6 +283,10 @@ One server function `getFinancialSummary(period: 'day' | 'month' | 'year', date)
 - `db/seed.ts` (deterministic, faker with fixed seed): demo clinic "Infonatum Clinic", ~40 fictitious patients,
   14 months of entries (income from consultations/procedures/product sales by card/cash/check/ACH/Zelle-Venmo/HSA-FSA; monthly rent,
   utilities, salaries, supplies, taxes), ~12 open charges (some overdue), a few archived patients.
+- A second demo clinic, "Clínica Infonatum" (`demo-pt@clinicflow.app`), is seeded the same way with Brazilian data:
+  pt_BR names, Portuguese descriptions, BRL amounts, CPF, Brazilian phones and a card/Pix/cash/transfer/check mix.
+  "Try the demo" signs into the clinic of the current language, and changing the language inside the demo moves to
+  the other clinic. The evals and the MCP server use the English clinic only.
 - Dates are generated **relative to today**; `SEED_REFERENCE_DATE` freezes them for evals.
 - Vercel Cron calls `/api/cron/reset-demo` daily (protected by `CRON_SECRET`): deletes and recreates the demo clinic's
   rows in one transaction. Also resets the demo rate-limit counters.

@@ -4,8 +4,9 @@ import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { currentLocale } from "@/i18n/server";
 import { auth, requireSession } from "@/lib/auth";
-import { DEMO_EMAIL } from "@/lib/demo";
+import { DEMO_ACCOUNTS, demoLocaleOf } from "@/lib/demo";
 import { passwordProblem } from "@/lib/validation";
 import { type ActionResult, str } from "./result";
 
@@ -44,7 +45,7 @@ export async function signup(_: ActionResult, form: FormData): Promise<ActionRes
   if (!z.email().max(254).safeParse(email).success) fieldErrors.email = "errors.email";
   const pw = passwordProblem(password, email);
   if (pw) fieldErrors.password = pw;
-  if (email === DEMO_EMAIL) fieldErrors.email = "auth.emailTaken";
+  if (demoLocaleOf(email)) fieldErrors.email = "auth.emailTaken";
   if (Object.keys(fieldErrors).length) return { ok: false, fieldErrors };
   try {
     await auth.api.signUpEmail({ body: { name, email, password }, headers: await headers() });
@@ -54,12 +55,16 @@ export async function signup(_: ActionResult, form: FormData): Promise<ActionRes
   redirect("/dashboard");
 }
 
-/** "Try the demo": signs into the shared demo account. The password never reaches the browser. */
+/**
+ * "Try the demo": signs into the shared demo account of the current language (English → US clinic,
+ * Portuguese → Brazilian clinic). The password never reaches the browser.
+ */
 export async function loginDemo(): Promise<ActionResult> {
   const password = process.env.DEMO_USER_PASSWORD;
   if (!password) return { ok: false, error: "auth.demoUnavailable" };
   try {
-    await auth.api.signInEmail({ body: { email: DEMO_EMAIL, password }, headers: await headers() });
+    const { email } = DEMO_ACCOUNTS[await currentLocale()];
+    await auth.api.signInEmail({ body: { email, password }, headers: await headers() });
   } catch (e) {
     const r = authError(e);
     return r?.error === "auth.tooMany" ? r : { ok: false, error: "auth.demoUnavailable" };
