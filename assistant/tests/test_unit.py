@@ -63,3 +63,16 @@ def test_answer_model_rejects_extra_fields():
     with pytest.raises(ValueError):
         Answer.model_validate({**base, "sql": "DROP TABLE"})
     json.dumps(ANSWER_SCHEMA)
+
+
+def test_readonly_url_is_derived_from_main_url():
+    from assistant.config import readonly_database_url
+
+    base = {"DATABASE_URL": "postgres://owner:secret@ep-x-pooler.neon.tech/neondb?sslmode=require"}
+    assert readonly_database_url(base) == ""
+    env = {**base, "READONLY_ROLE": "clinicflow_ro", "READONLY_ROLE_PASSWORD": "p@ss/word:1"}
+    assert (
+        readonly_database_url(env)
+        == "postgres://clinicflow_ro:p%40ss%2Fword%3A1@ep-x-pooler.neon.tech/neondb?sslmode=require"
+    )
+    assert readonly_database_url({**env, "DATABASE_URL_READONLY": "postgres://x"}) == "postgres://x"
