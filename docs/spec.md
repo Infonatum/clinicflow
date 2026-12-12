@@ -265,6 +265,23 @@ One server function `getFinancialSummary(period: 'day' | 'month' | 'year', date)
 - Webhook signature verification and idempotency; input validation with Zod/Pydantic everywhere.
 - Only fictitious data in the public version; no health fields exist in the schema.
 
+## 7a. Dependency policy (security first)
+- **Every dependency is pinned to an exact version** (npm `save-exact=true` in `.npmrc`, no `^`/`~`; Python
+  `==` pins in `requirements.txt` plus a hash-locked `requirements.lock` installed with `--require-hashes`).
+  Lockfiles (`package-lock.json`, `requirements.lock`) are committed and CI installs with `npm ci`.
+- The chosen version is the **latest stable release** (no alpha/beta/rc/canary) that has **no known advisory**
+  in the GitHub/npm/PyPI (OSV) advisory databases at the time it is added. Each version and the check date are
+  recorded in `docs/dependencies.md`.
+- CI fails on `npm audit --audit-level=low` and `pip-audit` findings; Dependabot (security + version updates,
+  grouped weekly) opens PRs; a bump merges only with green CI and a clean audit.
+- Minimal surface: prefer platform/standard APIs over extra packages; no unmaintained packages; npm
+  `ignore-scripts=true` by default, enabling install scripts only for packages that need them.
+- Known upcoming event: **Next.js scheduled security release on 2026-12-15** (8 high, 1 medium, 1 low) on the 16.5.x
+  line ([announcement](https://nextjs.org/blog/upcoming-nextjs-security-release-december-2026)). We start on the
+  current 16.5.x and **upgrade to the patched 16.5.x on Dec 15, before the public deploy**.
+- GitHub repository settings: secret scanning + push protection, Dependabot alerts, CodeQL code scanning,
+  branch protection on `main` (PR + green CI).
+
 ## 8. AI harness in the repository
 - `CLAUDE.md`: stack, folder map, commands, conventions (English, strict TS, cents, clinic scoping), data-safety rules
   (never touch legacy data, never commit secrets), Spec-Driven workflow.
