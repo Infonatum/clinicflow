@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { CashBook } from "@/components/CashBook";
 import { PrintButton } from "@/components/PrintButton";
 import { CategoryLabel, ReportEntries } from "@/components/ReportEntries";
 import { ByMethod, Totals } from "@/components/Summary";
@@ -11,7 +10,6 @@ import { requireSession } from "@/lib/auth";
 import { addDays, isIsoDate, type Period } from "@/lib/dates";
 import { formatter } from "@/lib/format";
 import { financialSummary } from "@/server/data";
-import { formOptions } from "@/server/options";
 
 function refDate(period: Period, raw: string | undefined, today: string): string {
   if (!raw) return today;
@@ -32,10 +30,7 @@ export default async function ReportsPage({
   const ref = refDate(period, sp.date, today);
   const t = await getTranslations();
   const f = formatter(locale);
-  const [s, options] = await Promise.all([
-    financialSummary(clinicId, period, ref),
-    period === "day" ? formOptions(clinicId, locale) : null,
-  ]);
+  const s = await financialSummary(clinicId, period, ref);
   const tabs = [
     { value: "day", label: t("reports.daily") },
     { value: "month", label: t("reports.monthly") },
@@ -198,25 +193,12 @@ export default async function ReportsPage({
         </div>
       )}
 
-      {options ? (
-        <CashBook
-          day={ref}
-          rows={s.entries.map((e) => ({
-            ...e,
-            patientName: (e as { patientName?: string | null }).patientName ?? null,
-          }))}
-          {...options}
-        />
-      ) : (
-        <>
-          {s.entries.length > 0 && (
-            <div className="card mb-6 p-0">
-              <ReportEntries rows={s.entries} />
-            </div>
-          )}
-          {s.income === 0 && s.expense === 0 && <Empty>{t("reports.empty")}</Empty>}
-        </>
+      {s.entries.length > 0 && (
+        <div className="card mb-6 p-0">
+          <ReportEntries rows={s.entries} />
+        </div>
       )}
+      {s.income === 0 && s.expense === 0 && <Empty>{t("reports.empty")}</Empty>}
       <p className="mt-6 hidden text-xs text-zinc-500 print:block">
         {t("reports.issuedAt", { when: f.dateTime(new Date()) })}
       </p>
