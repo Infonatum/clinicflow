@@ -7,14 +7,15 @@ import { db, schema } from "@/db";
 import { currentLocale } from "@/i18n/server";
 import { requireSession } from "@/lib/auth";
 import { settingsFor } from "@/lib/locale";
+import { siteUrl } from "@/lib/site-url";
 import { stripe } from "@/lib/stripe";
 import { getCharge, getClinic } from "@/server/data";
 
 export type LinkResult = { ok: true; url: string } | { ok: false; error: string };
 
 async function baseUrl() {
-  const env = process.env.BETTER_AUTH_URL;
-  if (env) return env.replace(/\/$/, "");
+  const env = siteUrl();
+  if (env) return env;
   const h = await headers();
   return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
 }

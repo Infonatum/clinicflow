@@ -7,6 +7,7 @@ import { localeContext } from "@/i18n/server";
 import { assistantResponseSchema } from "@/lib/assistant-schema";
 import { hashIp, signAssistantToken } from "@/lib/assistant-token";
 import { auth } from "@/lib/auth";
+import { siteUrl } from "@/lib/site-url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
   if (!session || !clinicId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const secret = process.env.ASSISTANT_TOKEN_SECRET;
-  const base = process.env.ASSISTANT_URL ?? process.env.BETTER_AUTH_URL;
+  const base = process.env.ASSISTANT_URL ?? siteUrl();
   if (!secret || !base || !process.env.ANTHROPIC_API_KEY)
     return NextResponse.json({ error: "assistant.unavailable" }, { status: 503 });
 
