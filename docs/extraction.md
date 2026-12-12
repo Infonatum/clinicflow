@@ -204,3 +204,19 @@ Cash book and Reports are **admin-only**. Other profiles with the finance page o
     or do we need admin vs. staff? *Proposed:* single role in v0.1.
 11. **Time zone.** Legacy uses the machine's local date. In a SaaS, cash-book days should follow a per-clinic time zone
     (default America/Sao_Paulo). Confirm.
+
+## 8. Decisions (answers from review, 2026-12-12)
+
+| # | Decision |
+|---|---|
+| 1 | Accepted: income entries get an optional `patient_id`. |
+| 2 | **No health data** in the public demo (no conditions, allergies, medications or health notes). |
+| 3 | National ID (CPF) and the Brazilian phone mask **appear only when Portuguese is selected**; English uses an international phone format and no tax ID. |
+| 4 | Demo **fully in English** with a Portuguese option. **Currency follows the language** (English → USD, Portuguese → BRL). |
+| 5 | Accepted: a lightweight **charge** (amount due) per patient, settled by payments; Stripe checkout links create/settle charges. **ClinicFlow has no calendar**: model only the financial and administrative side of a clinic and ignore everything else. |
+| 6 | Accepted: no Pix code generation; Pix is only a payment method label; online payments go through Stripe. |
+| 7 | **Removed**: no "Appointment" / "Booking fee" categories. |
+| 8 | Accepted: daily balance = income − expense of that day, no opening balance. |
+| 9 | Accepted: monthly report lists only days with entries; yearly report always has 12 rows. |
+| 10 | It is a demo product: **no separate roles**; the demo account (and every account) has full permissions. |
+| 11 | **Time zone follows the language** selected on the home screen. |
