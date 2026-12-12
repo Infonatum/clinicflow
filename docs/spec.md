@@ -29,7 +29,7 @@ The language is chosen on the home page (and in the app header) and stored in a 
 
 | Language | Locale | Currency | Time zone | Phone field | Tax ID field | "Pix" method |
 |---|---|---|---|---|---|---|
-| English (default) | `en-US` | USD | `America/New_York` | international (E.164, e.g. `+1 212 555 0100`) | hidden | hidden |
+| English (default) | `en-US` | USD | `UTC` | international (E.164, e.g. `+1 212 555 0100`) | hidden | hidden |
 | Português | `pt-BR` | BRL | `America/Sao_Paulo` | BR mask `(11) 99999-9999` | CPF (optional, check digits) | shown |
 
 Rules:
@@ -37,8 +37,7 @@ Rules:
   (demo data reads as dollars in English and reais in Portuguese). Stripe Checkout uses the current currency.
 - "Today", the cash-book day and report periods are computed in the language's time zone.
 - Payment methods: `card`, `cash`, `pix`. `pix` is offered and listed only in Portuguese; in English, existing
-  `pix` entries still count in totals and are labelled "Pix (bank transfer)". *(Interpretation of decision 3 —
-  confirm.)*
+  `pix` entries still count in totals and are labelled "Pix (bank transfer)". *(Confirmed 2026-12-12.)*
 - CPF is stored when entered in Portuguese and simply not shown in English.
 - UI strings via `next-intl` with `en` and `pt-BR` message files; a CI check fails on missing keys.
 
@@ -301,8 +300,8 @@ Settings (clinic name, language). Responsive, keyboard accessible, light theme, 
 Accounts/keys added as Vercel environment variables by you: Vercel project, Neon database (via Vercel Marketplace),
 Stripe test keys + webhook secret, Anthropic API key. I will never put them in the repo or the chat.
 
-## 13. Open points for approval
-1. Pix shown only in Portuguese (§2) — OK?
-2. English time zone = `America/New_York` — OK, or UTC?
-3. Better Auth instead of Auth.js (same role, better maintained) — OK?
-4. Eval pass threshold: 100% of ~15 cases — OK?
+## 13. Decisions on open points (2026-12-12)
+1. Pix shown only in Portuguese — **yes**.
+2. English time zone — **UTC**.
+3. Better Auth vs Auth.js — *pending*.
+4. Eval pass threshold — **100%** of the cases.
