@@ -24,4 +24,3 @@ export const DEMO_ACCOUNTS = {
 /** The English demo (the one the evals and the MCP server use). */
 export const DEMO_EMAIL = DEMO_ACCOUNTS.en.email;
 export const DEMO_CLINIC_ID = DEMO_ACCOUNTS.en.clinicId;
-

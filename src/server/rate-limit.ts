@@ -15,6 +15,12 @@ export const LIMITS = {
   demoPerIp: { max: 5, windowSeconds: 3600 },
   writesPerClinic: { max: 60, windowSeconds: 60 },
   paymentLinksPerClinic: { max: 10, windowSeconds: 600 },
+  // Assistant questions call a paid model. Demo sandboxes are deleted after two hours, so these
+  // counters live here rather than in assistant_requests, whose rows go with the sandbox.
+  assistantGlobalPerDay: { max: Number(process.env.ASSISTANT_DAILY_CAP) || 300, windowSeconds: 86400 },
+  assistantDemoPerDay: { max: 100, windowSeconds: 86400 },
+  assistantDemoPerIp: { max: 10, windowSeconds: 3600 },
+  assistantPerClinic: { max: 30, windowSeconds: 3600 },
 } satisfies Record<string, Limit>;
 
 function keyOf(parts: string[]): string {
@@ -22,10 +28,11 @@ function keyOf(parts: string[]): string {
 }
 
 /**
- * Counts one hit for `parts` in a fixed window and reports whether it is within the limit.
- * One atomic upsert, so parallel requests cannot slip past the limit.
+ * Counts one hit for `parts` in a fixed window. `ok` says whether it is within the limit and
+ * `remaining` how many hits are left in this window. One atomic upsert, so parallel requests
+ * cannot slip past the limit.
  */
-export async function hit(parts: string[], limit: Limit, now = Date.now()): Promise<boolean> {
+export async function consume(parts: string[], limit: Limit, now = Date.now()) {
   const key = keyOf(parts);
   const windowMs = limit.windowSeconds * 1000;
   const rows = await db.execute<{ count: number }>(sql`
@@ -36,7 +43,11 @@ export async function hit(parts: string[], limit: Limit, now = Date.now()): Prom
                           ELSE app_rate_limits.window_start END
     RETURNING count`);
   const count = Number(rows[0]?.count ?? 0);
-  return count <= limit.max;
+  return { ok: count <= limit.max, remaining: Math.max(0, limit.max - count) };
+}
+
+export async function hit(parts: string[], limit: Limit, now = Date.now()): Promise<boolean> {
+  return (await consume(parts, limit, now)).ok;
 }
 
 /** Hits every limit (so each one counts the attempt) and returns false if any is exceeded. */
@@ -48,4 +59,14 @@ export async function hitAll(checks: [string[], Limit][]): Promise<boolean> {
 /** Drops windows that ended more than a day ago (called by the daily cron). */
 export async function pruneRateLimits(now = Date.now()) {
   await db.execute(sql`DELETE FROM app_rate_limits WHERE window_start < ${now - 2 * 86400_000}`);
+}
+
+/** Counts one assistant question against every cap that applies; returns the questions left. */
+export async function consumeAssistantQuestion(p: { clinicId: string; isDemo: boolean; ip: string }) {
+  const checks: [string[], Limit][] = [[["assistant-global"], LIMITS.assistantGlobalPerDay]];
+  if (p.isDemo)
+    checks.push([["assistant-demo"], LIMITS.assistantDemoPerDay], [["assistant-ip", p.ip], LIMITS.assistantDemoPerIp]);
+  else checks.push([["assistant-clinic", p.clinicId], LIMITS.assistantPerClinic]);
+  const results = await Promise.all(checks.map(([parts, limit]) => consume(parts, limit)));
+  return { ok: results.every((r) => r.ok), remaining: Math.min(...results.map((r) => r.remaining)) };
 }
