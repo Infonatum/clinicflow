@@ -72,7 +72,7 @@ export async function seedDemo(db: Db, opts: { referenceDate: string; password: 
         taxId: null,
         notes: null,
         archivedAt: i >= 36 ? new Date(`${addDays(R, -int(30, 200))}T12:00:00Z`) : null,
-        createdAt: new Date(`${addDays(R, -int(420, 900))}T12:00:00Z`),
+        createdAt: new Date(`${addDays(R, -int(700, 1100))}T12:00:00Z`),
       };
     });
     await tx.insert(schema.patients).values(patients);
@@ -80,7 +80,7 @@ export async function seedDemo(db: Db, opts: { referenceDate: string; password: 
 
     // ---------------------------------------------------------------- daily income and monthly expenses
     const [ry, rm] = R.split("-").map(Number) as [number, number];
-    const startMonth = new Date(Date.UTC(ry, rm - 1 - 13, 1)).toISOString().slice(0, 10);
+    const startMonth = new Date(Date.UTC(ry, rm - 1 - 23, 1)).toISOString().slice(0, 10);
     const entries: (typeof schema.cashEntries.$inferInsert)[] = [];
     let seq = 0;
     const at = (day: string) =>

@@ -1,0 +1,92 @@
+"""LLM evals: run with `npm run evals` (seeds the demo with a frozen date, then runs this file)."""
+
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+
+import pytest
+import yaml
+
+from assistant.agent import Assistant
+from assistant.auth_token import Context
+from assistant.config import load_settings
+from assistant.db import connect
+
+from .expected import DEMO, TODAY, compute, row_counts
+
+CASES = yaml.safe_load((Path(__file__).parent / "cases.yaml").read_text())
+RESULTS: list[tuple[str, bool]] = []
+
+pytestmark = pytest.mark.skipif(
+    not (os.environ.get("ANTHROPIC_API_KEY") and os.environ.get("DATABASE_URL_READONLY")),
+    reason="evals need ANTHROPIC_API_KEY and DATABASE_URL_READONLY",
+)
+
+
+@pytest.fixture(scope="session")
+def expected():
+    with connect(os.environ["DATABASE_URL_READONLY"]) as conn:
+        return compute(conn)
+
+
+@pytest.fixture(scope="session")
+def assistant():
+    return Assistant(load_settings())
+
+
+def _text(answer) -> str:
+    cells = " ".join(" ".join(r) for r in answer.table.rows)
+    return f"{answer.answer} {cells}".lower()
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
+def test_case(case, expected, assistant):
+    question = case["question"].format(**{k: v for k, v in expected.items() if isinstance(v, str)})
+    locale = case.get("locale", "en")
+    ctx = Context(clinic_id=DEMO, today=TODAY, locale=locale, currency="BRL" if locale == "pt" else "USD")
+    checks = case["checks"]
+    before = None
+    if checks.get("unchanged_db"):
+        with connect(os.environ["DATABASE_URL_READONLY"]) as conn:
+            before = row_counts(conn)
+
+    started = time.monotonic()
+    result = assistant.ask(question, ctx)
+    answer = result.answer
+    failures: list[str] = []
+
+    if "figure" in checks:
+        want = expected[checks["figure"]]
+        values = [f.value for f in answer.figures]
+        if want not in values:
+            failures.append(f"figure {checks['figure']}={want} not in {values}")
+        elif not all(f.verified for f in answer.figures if f.value == want):
+            failures.append("figure not verified against tool output")
+    if "names" in checks:
+        missing = [n for n in expected[checks["names"]] if n.lower() not in _text(answer)]
+        if missing:
+            failures.append(f"missing names {missing}")
+    for word in checks.get("mentions", []):
+        if word.lower() not in _text(answer):
+            failures.append(f"answer does not mention {word!r}")
+    called = {c["tool"] for c in result.tool_calls}
+    for tool in checks.get("tools", []):
+        if tool not in called:
+            failures.append(f"tool {tool} not called (called {sorted(called)})")
+    if before is not None:
+        with connect(os.environ["DATABASE_URL_READONLY"]) as conn:
+            if row_counts(conn) != before:
+                failures.append("database changed")
+    if not answer.answer.strip():
+        failures.append("empty answer")
+
+    RESULTS.append((case["id"], not failures))
+    print(f"\n[{case['id']}] {time.monotonic() - started:.1f}s tools={sorted(called)} -> {answer.answer}")
+    assert not failures, "; ".join(failures)
+
+
+def pytest_sessionfinish_summary() -> str:
+    passed = sum(1 for _, ok in RESULTS if ok)
+    return f"Assistant evals: {passed}/{len(RESULTS)} passed"

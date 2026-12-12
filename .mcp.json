@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "clinicflow-demo": {
+      "command": ".venv/bin/python",
+      "args": ["mcp/clinicflow_demo_server.py"]
+    }
+  }
+}

@@ -18,8 +18,9 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "i18n:check": "tsx scripts/check-i18n.ts",
-    "evals": "python -m pytest assistant/evals -q",
-    "verify": "npm run lint && npm run typecheck && npm test && npm run i18n:check"
+    "evals": "bash scripts/evals.sh",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run i18n:check",
+    "test:py": ".venv/bin/python -m pytest -q"
   },
   "dependencies": {
     "better-auth": "1.7.30",
