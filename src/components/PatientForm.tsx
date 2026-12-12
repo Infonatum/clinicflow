@@ -14,7 +14,7 @@ export function PatientForm({ patient }: { patient?: Patient }) {
   const [state, action, pending] = useActionState(savePatient, null);
   const fe = state?.fieldErrors ?? {};
   const err = (k: string) => (fe[k] ? t(fe[k] as never) : undefined);
-  const phone = patient ? (settings.phone === "br" ? formatPhone(patient.phone) : patient.phone) : "";
+  const phone = patient ? formatPhone(patient.phone, settings.phone) : "";
   return (
     <form action={action} className="card grid gap-4 md:grid-cols-2">
       {patient && <input type="hidden" name="id" value={patient.id} />}
@@ -44,7 +44,7 @@ export function PatientForm({ patient }: { patient?: Patient }) {
           defaultValue={phone}
           required
           maxLength={25}
-          placeholder={settings.phone === "br" ? "(11) 99999-9999" : "+1 212 555 0100"}
+          placeholder={settings.phone === "br" ? "(11) 99999-9999" : "(212) 555-0100"}
         />
         <p className="mt-1 text-xs text-zinc-500">{t("patients.phoneHint")}</p>
         <FieldError message={err("phone")} />

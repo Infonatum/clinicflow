@@ -10,11 +10,12 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "@/db/schema";
 import { addDays } from "@/lib/dates";
 import { DEMO_CLINIC_ID, DEMO_EMAIL } from "@/lib/demo";
+import type { PaymentMethod } from "@/lib/locale";
 
 const DEMO_USER_ID = "demo-user";
 
 type Db = PostgresJsDatabase<typeof schema>;
-type Method = "card" | "cash" | "pix";
+type Method = PaymentMethod;
 
 function weekday(iso: string): number {
   return new Date(`${iso}T00:00:00Z`).getUTCDay();
@@ -28,9 +29,14 @@ export async function seedDemo(db: Db, opts: { referenceDate: string; password: 
   const money = (min: number, max: number, step = 500) => Math.round(int(min, max) / step) * step; // cents
   const method = (): Method =>
     f.helpers.weightedArrayElement([
-      { weight: 50, value: "card" as const },
-      { weight: 30, value: "pix" as const },
-      { weight: 20, value: "cash" as const },
+      // US private-practice mix (the demo is in English). One draw per call, as before, so the
+      // sequence of later random values is unchanged.
+      { weight: 40, value: "card" as const },
+      { weight: 15, value: "hsa_fsa" as const },
+      { weight: 15, value: "cash" as const },
+      { weight: 10, value: "check" as const },
+      { weight: 10, value: "ach" as const },
+      { weight: 10, value: "zelle_venmo" as const },
     ]);
 
   await db.transaction(async (tx) => {
@@ -118,7 +124,7 @@ export async function seedDemo(db: Db, opts: { referenceDate: string; password: 
           });
         }
       }
-      const expense = (description: string, category: string, amountCents: number, m: Method = "pix") =>
+      const expense = (description: string, category: string, amountCents: number, m: Method = "ach") =>
         entries.push({
           clinicId: DEMO_CLINIC_ID,
           date: day,
@@ -137,10 +143,10 @@ export async function seedDemo(db: Db, opts: { referenceDate: string; password: 
           "Clinical supplies",
           "Supplies",
           money(20000, 70000, 100),
-          f.helpers.arrayElement(["card", "pix"] as const),
+          f.helpers.arrayElement(["card", "ach"] as const),
         );
       if (dom === 20) expense("Monthly taxes", "Taxes", money(80000, 150000, 100));
-      if (dom === 15 && f.datatype.boolean(0.3)) expense("Refund to patient", "Refund", money(5000, 15000), "pix");
+      if (dom === 15 && f.datatype.boolean(0.3)) expense("Refund to patient", "Refund", money(5000, 15000), "card");
     }
     // ---------------------------------------------------------------- charges
     const chargePatients = f.helpers.arrayElements(active, 16);

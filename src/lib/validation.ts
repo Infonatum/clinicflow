@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isIsoDate } from "./dates";
-import type { Locale } from "./locale";
+import { type Locale, PAYMENT_METHODS } from "./locale";
 import { MAX_AMOUNT_CENTS } from "./money";
 
 // Error messages are i18n keys (messages/*.json -> "errors.*").
@@ -20,7 +20,8 @@ export function isValidName(value: string): boolean {
 /**
  * Returns the phone in E.164, or null.
  * pt: Brazilian area code + number (10-11 digits), optional 55 prefix.
- * en: international, must start with "+" and have 8-15 digits.
+ * en: US/NANP number (10 digits, optional leading 1), e.g. (212) 555-0100.
+ * Either language: an international number starting with "+" and 8-15 digits.
  */
 export function normalizePhone(value: string, locale: Locale): string | null {
   const raw = value.trim();
@@ -30,13 +31,23 @@ export function normalizePhone(value: string, locale: Locale): string | null {
     if ((digits.length !== 10 && digits.length !== 11) || digits.startsWith("0")) return null;
     return `+55${digits}`;
   }
+  if (locale === "en" && !raw.startsWith("+")) {
+    if (digits.length === 11 && digits.startsWith("1")) digits = digits.slice(1);
+    // NANP: area code and exchange cannot start with 0 or 1.
+    if (!/^[2-9]\d{2}[2-9]\d{6}$/.test(digits)) return null;
+    return `+1${digits}`;
+  }
   if (!raw.startsWith("+") || digits.length < 8 || digits.length > 15 || digits.startsWith("0")) return null;
   return `+${digits}`;
 }
 
-export function formatPhone(e164: string): string {
+/** Shows a phone the way that language's users type it; numbers from other countries stay in E.164. */
+export function formatPhone(e164: string, style: "br" | "us"): string {
   const d = e164.replace(/\D/g, "");
-  if (d.startsWith("55") && (d.length === 12 || d.length === 13)) {
+  if (style === "us" && d.startsWith("1") && d.length === 11) {
+    return `(${d.slice(1, 4)}) ${d.slice(4, 7)}-${d.slice(7)}`;
+  }
+  if (style === "br" && d.startsWith("55") && (d.length === 12 || d.length === 13)) {
     const n = d.slice(2);
     return n.length === 11
       ? `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}`
@@ -124,7 +135,7 @@ export const entryInput = z
     description: z.string().trim().min(1, "errors.required").max(200, "errors.tooLong"),
     category: z.string().trim().max(60, "errors.tooLong").default(""),
     amountCents: amount,
-    paymentMethod: z.enum(["card", "cash", "pix"]),
+    paymentMethod: z.enum(PAYMENT_METHODS),
     patientId: z.string().min(1).nullable().default(null),
     chargeId: z.string().min(1).nullable().default(null),
   })

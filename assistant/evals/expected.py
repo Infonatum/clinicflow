@@ -28,6 +28,7 @@ def compute(conn: psycopg.Connection) -> dict:
     oct_ = "date BETWEEN '2026-10-01' AND '2026-10-31'"
     e["net_october"] = _sum(conn, f"type = 'income' AND {oct_}") - _sum(conn, f"type = 'expense' AND {oct_}")
     e["card_income_month"] = _sum(conn, f"type = 'income' AND payment_method = 'card' AND {month}")
+    e["hsa_fsa_income_month"] = _sum(conn, f"type = 'income' AND payment_method = 'hsa_fsa' AND {month}")
     e["rent_2026"] = _sum(conn, "type = 'expense' AND category = 'Rent' AND date BETWEEN '2026-01-01' AND '2026-12-31'")
     e["income_2025"] = _sum(conn, "type = 'income' AND date BETWEEN '2025-01-01' AND '2025-12-31'")
 

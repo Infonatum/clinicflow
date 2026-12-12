@@ -144,8 +144,11 @@
   "methods": {
     "card": "Cartão",
     "cash": "Dinheiro",
-    "pix": "Pix",
-    "pixForeign": "Pix"
+    "check": "Cheque",
+    "ach": "Transferência bancária",
+    "zelle_venmo": "Zelle / Venmo (EUA)",
+    "hsa_fsa": "HSA / FSA (conta saúde EUA)",
+    "pix": "Pix"
   },
   "categories": {
     "Consultation": "Consulta",

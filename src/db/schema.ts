@@ -13,6 +13,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { PAYMENT_METHODS } from "../lib/locale";
 
 const id = () =>
   text("id")
@@ -150,7 +151,7 @@ export const charges = pgTable(
 );
 
 export const entryType = pgEnum("entry_type", ["income", "expense"]);
-export const paymentMethod = pgEnum("payment_method", ["card", "cash", "pix"]);
+export const paymentMethod = pgEnum("payment_method", PAYMENT_METHODS);
 export const entrySource = pgEnum("entry_source", ["manual", "stripe"]);
 
 export const cashEntries = pgTable(

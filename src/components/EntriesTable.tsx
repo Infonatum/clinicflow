@@ -4,6 +4,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { removeEntry } from "@/actions/domain";
+import type { PaymentMethod } from "@/lib/locale";
 import { useFormat } from "./format";
 import { Badge } from "./ui";
 
@@ -14,7 +15,7 @@ export type EntryRow = {
   description: string;
   category: string;
   amountCents: number;
-  paymentMethod: "card" | "cash" | "pix";
+  paymentMethod: PaymentMethod;
   patientId: string | null;
   chargeId: string | null;
   source: "manual" | "stripe";
@@ -73,9 +74,7 @@ export function EntriesTable({
                 {r.source === "stripe" && <Badge tone="brand">{t("cash.stripeEntry")}</Badge>}
               </td>
               <td className="td">{cat(r.category)}</td>
-              <td className="td">
-                {t(`methods.${r.paymentMethod === "pix" && !f.settings.showPix ? "pixForeign" : r.paymentMethod}`)}
-              </td>
+              <td className="td">{t(`methods.${r.paymentMethod}`)}</td>
               <td
                 className={`td text-right font-semibold tabular-nums ${r.type === "income" ? "text-emerald-700" : "text-red-700"}`}
               >

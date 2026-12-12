@@ -12,21 +12,22 @@ and shows where every number came from.
 - **Try the demo** logs you into a fictitious clinic with two years of data. It resets every 24 hours.
 - **Clinic accounts:** open email sign-up; each account gets its own clinic, fully isolated from the others.
 - **Patients:** create, list, search, edit and archive (administrative data only, no health records).
-- **Payments and expenses** by card, cash or Pix (Pix only in Portuguese), linked to a patient when needed.
-- **Pending payments:** charges per patient that payments settle, with overdue flags.
-- **Daily cash book, monthly and yearly reports**, printable.
+- **Payments and expenses** by credit/debit card, cash, check, ACH, Zelle / Venmo or HSA / FSA (Pix in Portuguese),
+  linked to a patient when needed.
+- **Outstanding balances:** charges per patient that payments settle, with overdue flags.
+- **Daily summary, monthly and yearly reports**, printable.
 - **Stripe Checkout (test mode):** send a patient a payment link; the webhook records the payment in the
-  cash book and settles the charge.
-- **Ask your finances:** questions in plain language ("Which patients have pending payments?",
+  daily summary and settles the charge.
+- **Ask AI:** questions in plain language ("Which patients have outstanding balances?",
   "How did October compare with September?"). Answers are structured JSON rendered as text, figures and a
   table; each figure names the tool and arguments it came from and is checked against the tool output.
   The assistant is read-only and scoped to the logged-in clinic.
 - **English by default, Portuguese optional.** Language also sets currency (USD/BRL), time zone (UTC /
   America/Sao_Paulo), phone format and the CPF tax id field.
 
-| Cash book                                    | Yearly report                                        | Monthly report (Portuguese)                                             |
-| -------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------- |
-| ![Cash book](docs/screenshots/cash-book.png) | ![Yearly report](docs/screenshots/yearly-report.png) | ![Monthly report in Portuguese](docs/screenshots/monthly-report-pt.png) |
+| Daily summary                                    | Yearly report                                        | Monthly report (Portuguese)                                             |
+| ------------------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| ![Daily summary](docs/screenshots/cash-book.png) | ![Yearly report](docs/screenshots/yearly-report.png) | ![Monthly report in Portuguese](docs/screenshots/monthly-report-pt.png) |
 
 ## Architecture
 
@@ -134,7 +135,7 @@ npm run test:py    # assistant unit tests and read-only role tests
 npm run evals      # assistant evals: needs ANTHROPIC_API_KEY and DATABASE_URL_READONLY
 ```
 
-`npm run evals` reseeds the demo with a frozen date (2026-12-10) and asks the assistant 16 questions
+`npm run evals` reseeds the demo with a frozen date (2026-12-10) and asks the assistant 17 questions
 (monthly totals, comparisons, pending charges, a patient's balance, out-of-scope and write requests).
 Expected answers are computed from the database with SQL, never typed by hand. Each case checks the figures,
 the tools used, and that the database is unchanged. The suite must pass 100%. It also runs as a manual
