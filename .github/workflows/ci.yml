@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: clinicflow
+          POSTGRES_PASSWORD: clinicflow
+          POSTGRES_DB: clinicflow
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U clinicflow" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://clinicflow:clinicflow@127.0.0.1:5432/clinicflow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm audit --audit-level=low
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run i18n:check
+      - run: npm run db:migrate
+      - run: npm test
+      - run: npm run build
+        env:
+          BETTER_AUTH_SECRET: ci-only-not-a-secret-0123456789abcdef
+          BETTER_AUTH_URL: http://localhost:3000
+
+  assistant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: clinicflow
+          POSTGRES_PASSWORD: clinicflow
+          POSTGRES_DB: clinicflow
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U clinicflow" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://clinicflow:clinicflow@127.0.0.1:5432/clinicflow
+      DATABASE_URL_READONLY: postgres://clinicflow_ro:clinicflow_ro@127.0.0.1:5432/clinicflow
+      READONLY_ROLE: clinicflow_ro
+      SEED_REFERENCE_DATE: "2026-12-10"
+      DEMO_USER_PASSWORD: ci-only-demo-password
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - run: python -m venv .venv && .venv/bin/pip install --require-hashes -r requirements-dev.txt
+      - run: .venv/bin/pip-audit -r requirements-dev.txt --require-hashes --disable-pip
+      - run: .venv/bin/ruff check . && .venv/bin/ruff format --check .
+      - run: npm ci
+      - name: Create read-only role, migrate and seed
+        run: |
+          PGPASSWORD=clinicflow psql -h 127.0.0.1 -U clinicflow -d clinicflow \
+            -c "CREATE ROLE clinicflow_ro LOGIN PASSWORD 'clinicflow_ro'"
+          npm run db:migrate
+          npm run db:seed
+      - run: npm run test:py

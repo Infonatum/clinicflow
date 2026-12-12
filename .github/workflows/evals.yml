@@ -1,0 +1,43 @@
+name: Assistant evals
+
+# Manual only: evals call the Claude API and cost tokens.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: clinicflow
+          POSTGRES_PASSWORD: clinicflow
+          POSTGRES_DB: clinicflow
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U clinicflow" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://clinicflow:clinicflow@127.0.0.1:5432/clinicflow
+      DATABASE_URL_READONLY: postgres://clinicflow_ro:clinicflow_ro@127.0.0.1:5432/clinicflow
+      READONLY_ROLE: clinicflow_ro
+      DEMO_USER_PASSWORD: ci-only-demo-password
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - run: python -m venv .venv && .venv/bin/pip install --require-hashes -r requirements-dev.txt
+      - run: npm ci
+      - run: |
+          PGPASSWORD=clinicflow psql -h 127.0.0.1 -U clinicflow -d clinicflow \
+            -c "CREATE ROLE clinicflow_ro LOGIN PASSWORD 'clinicflow_ro'"
+          npm run db:migrate
+      - run: npm run evals

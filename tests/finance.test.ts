@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { chargeState, type SummaryEntry, summarize } from "@/lib/finance";
 
 let n = 0;
-const e = (date: string, type: "income" | "expense", amountCents: number, paymentMethod: "card" | "cash" | "pix" = "card", category = ""): SummaryEntry => ({
+const e = (
+  date: string,
+  type: "income" | "expense",
+  amountCents: number,
+  paymentMethod: "card" | "cash" | "pix" = "card",
+  category = "",
+): SummaryEntry => ({
   id: `e${++n}`,
   date,
   type,
