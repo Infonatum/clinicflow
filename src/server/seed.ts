@@ -43,8 +43,8 @@ export async function seedDemo(db: Db, opts: { referenceDate: string; password: 
     // Clinic and user are kept (so open demo sessions survive a reset); domain rows are recreated.
     await tx
       .insert(schema.clinics)
-      .values({ id: DEMO_CLINIC_ID, name: "Sunrise Clinic", isDemo: true })
-      .onConflictDoUpdate({ target: schema.clinics.id, set: { name: "Sunrise Clinic", isDemo: true } });
+      .values({ id: DEMO_CLINIC_ID, name: "Infonatum Clinic", isDemo: true })
+      .onConflictDoUpdate({ target: schema.clinics.id, set: { name: "Infonatum Clinic", isDemo: true } });
     await tx
       .insert(schema.user)
       .values({ id: DEMO_USER_ID, name: "Demo", email: DEMO_EMAIL, emailVerified: true, clinicId: DEMO_CLINIC_ID })
