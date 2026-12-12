@@ -34,15 +34,6 @@ export default async function Dashboard() {
           />
         </Link>
       </div>
-      <div className="mb-6 card flex flex-wrap items-center justify-between gap-3 bg-brand-50">
-        <div>
-          <h2 className="font-bold text-brand-900">{t("dashboard.askTitle")}</h2>
-          <p className="text-sm text-brand-800">{t("assistant.s2")}</p>
-        </div>
-        <Link href="/assistant" className="btn-primary">
-          {t("assistant.ask")}
-        </Link>
-      </div>
       <h2 className="mb-2 font-bold">{t("dashboard.recent")}</h2>
       {recent.length === 0 ? (
         <Empty>{t("common.none")}</Empty>

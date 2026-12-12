@@ -49,7 +49,7 @@ export function AssistantChat() {
 
   const suggestions = [t("s1"), t("s2"), t("s3"), t("s4")];
   return (
-    <div className="space-y-6">
+    <div className="@container space-y-6">
       <form
         className="card flex gap-2"
         onSubmit={(e) => {
@@ -93,7 +93,7 @@ export function AssistantChat() {
               {turn.response.answer.figures.length > 0 && (
                 <div>
                   <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">{t("figures")}</h3>
-                  <div className="grid gap-3 md:grid-cols-3">
+                  <div className="grid gap-3 @md:grid-cols-3">
                     {turn.response.answer.figures.map((fig) => (
                       <div key={`${fig.label}-${fig.value}`} className="rounded-lg border border-zinc-200 p-3">
                         <div className="text-xs text-zinc-500">{fig.label}</div>
