@@ -23,6 +23,9 @@ export default async function Landing() {
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-6 pb-20 pt-10">
+        <span className="mb-4 inline-block rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand-800">
+          {t("mvpBadge")}
+        </span>
         <h1 className="max-w-3xl text-4xl font-extrabold tracking-tight text-zinc-900 md:text-5xl">{t("headline")}</h1>
         <ul className="mt-6 max-w-2xl space-y-2 text-lg text-zinc-600">
           <li>{t("line1")}</li>

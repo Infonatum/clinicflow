@@ -1,4 +1,4 @@
-import { Banknote, BarChart3, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
+import { BarChart3, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { logout } from "@/actions/auth";
@@ -12,7 +12,6 @@ export const dynamic = "force-dynamic";
 const NAV = [
   { href: "/dashboard", key: "dashboard", icon: LayoutDashboard },
   { href: "/patients", key: "patients", icon: Users },
-  { href: "/cash", key: "cash", icon: Banknote },
   { href: "/reports", key: "reports", icon: BarChart3 },
 ] as const;
 
