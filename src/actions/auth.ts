@@ -4,7 +4,7 @@ import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
+import { auth, requireSession } from "@/lib/auth";
 import { DEMO_EMAIL } from "@/lib/demo";
 import { passwordProblem } from "@/lib/validation";
 import { type ActionResult, str } from "./result";
@@ -70,4 +70,41 @@ export async function loginDemo(): Promise<ActionResult> {
 export async function logout() {
   await auth.api.signOut({ headers: await headers() });
   redirect("/");
+}
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().max(128),
+  confirmPassword: z.string().max(128),
+});
+
+/** Changes the signed-in user's password and signs out their other sessions. Blocked for the demo. */
+export async function changePassword(_: ActionResult, form: FormData): Promise<ActionResult> {
+  const session = await requireSession();
+  if (session.isDemo) return { ok: false, error: "settings.demoPassword" };
+  const parsed = changePasswordSchema.safeParse({
+    currentPassword: str(form, "currentPassword"),
+    newPassword: str(form, "newPassword"),
+    confirmPassword: str(form, "confirmPassword"),
+  });
+  if (!parsed.success) return { ok: false, fieldErrors: { currentPassword: "errors.required" } };
+  const { currentPassword, newPassword, confirmPassword } = parsed.data;
+  const fieldErrors: Record<string, string> = {};
+  const pw = passwordProblem(newPassword, session.email);
+  if (pw) fieldErrors.newPassword = pw;
+  else if (newPassword === currentPassword) fieldErrors.newPassword = "settings.samePassword";
+  if (confirmPassword !== newPassword) fieldErrors.confirmPassword = "settings.passwordMismatch";
+  if (Object.keys(fieldErrors).length) return { ok: false, fieldErrors };
+  try {
+    const h = await headers();
+    // Revoke the other sessions separately: changePassword's own revokeOtherSessions rotates the
+    // current session token too, which signs this browser out mid-request.
+    await auth.api.changePassword({ body: { currentPassword, newPassword }, headers: h });
+    await auth.api.revokeOtherSessions({ headers: h });
+  } catch (e) {
+    if (e instanceof APIError && e.status !== "TOO_MANY_REQUESTS")
+      return { ok: false, fieldErrors: { currentPassword: "settings.wrongPassword" } };
+    return authError(e);
+  }
+  return { ok: true };
 }

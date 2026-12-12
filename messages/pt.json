@@ -216,7 +216,16 @@
     "title": "Configurações",
     "clinicName": "Nome da clínica",
     "account": "Conta",
-    "languageHint": "O idioma também define a moeda e o fuso horário."
+    "languageHint": "O idioma também define a moeda e o fuso horário.",
+    "changePassword": "Alterar senha",
+    "currentPassword": "Senha atual",
+    "newPassword": "Nova senha",
+    "confirmPassword": "Confirme a nova senha",
+    "passwordChanged": "Senha alterada. Os outros dispositivos foram desconectados.",
+    "wrongPassword": "A senha atual está incorreta.",
+    "samePassword": "Escolha uma senha diferente da atual.",
+    "passwordMismatch": "As senhas não coincidem.",
+    "demoPassword": "A conta demo é compartilhada por todos os visitantes, então a senha dela não pode ser alterada."
   },
   "errors": {
     "required": "Campo obrigatório.",
