@@ -2,14 +2,13 @@
   "app": {
     "name": "ClinicFlow",
     "tagline": "Patients, payments and cash flow for small clinics, with an AI assistant that shows its work.",
-    "demoBanner": "You are in the demo clinic. Data is fictitious and resets every 24 hours.",
+    "demoBanner": "You're exploring the ClinicFlow MVP demo. Data is fictitious and resets every 24 hours.",
     "language": "Language",
     "logout": "Log out"
   },
   "nav": {
     "dashboard": "Overview",
     "patients": "Patients",
-    "cash": "Daily Summary",
     "reports": "Reports",
     "settings": "Settings"
   },
@@ -25,7 +24,8 @@
     "features": "What's inside",
     "f1": "Multi-clinic accounts: each clinic only sees its own data.",
     "f2": "Stripe test-mode payment links that post to the daily summary automatically.",
-    "f3": "AI assistant with tool use and validated structured answers, measured by evals."
+    "f3": "AI assistant with tool use and validated structured answers, measured by evals.",
+    "mvpBadge": "MVP demo"
   },
   "auth": {
     "loginTitle": "Log in",

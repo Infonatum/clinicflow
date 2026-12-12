@@ -2,14 +2,13 @@
   "app": {
     "name": "ClinicFlow",
     "tagline": "Pacientes, pagamentos e caixa para clínicas pequenas, com um assistente de IA que mostra de onde vêm os números.",
-    "demoBanner": "Você está na clínica de demonstração. Os dados são fictícios e voltam ao original a cada 24 horas.",
+    "demoBanner": "Você está na demo do MVP do ClinicFlow. Os dados são fictícios e voltam ao original a cada 24 horas.",
     "language": "Idioma",
     "logout": "Sair"
   },
   "nav": {
     "dashboard": "Visão geral",
     "patients": "Pacientes",
-    "cash": "Caixa do dia",
     "reports": "Relatórios",
     "settings": "Configurações"
   },
@@ -25,7 +24,8 @@
     "features": "O que tem dentro",
     "f1": "Contas por clínica: cada clínica só vê os próprios dados.",
     "f2": "Links de pagamento Stripe (modo de teste) que entram no caixa automaticamente.",
-    "f3": "Assistente de IA com ferramentas e respostas estruturadas validadas, medido por evals."
+    "f3": "Assistente de IA com ferramentas e respostas estruturadas validadas, medido por evals.",
+    "mvpBadge": "Demo do MVP"
   },
   "auth": {
     "loginTitle": "Entrar",

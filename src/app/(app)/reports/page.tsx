@@ -1,13 +1,17 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { CashBook } from "@/components/CashBook";
 import { PrintButton } from "@/components/PrintButton";
 import { CategoryLabel, ReportEntries } from "@/components/ReportEntries";
 import { ByMethod, Totals } from "@/components/Summary";
 import { Badge, Empty, PageHeader } from "@/components/ui";
 import { localeContext } from "@/i18n/server";
 import { requireSession } from "@/lib/auth";
-import { isIsoDate, type Period } from "@/lib/dates";
+import { addDays, isIsoDate, type Period } from "@/lib/dates";
 import { formatter } from "@/lib/format";
 import { financialSummary } from "@/server/data";
+import { formOptions } from "@/server/options";
 
 function refDate(period: Period, raw: string | undefined, today: string): string {
   if (!raw) return today;
@@ -28,7 +32,15 @@ export default async function ReportsPage({
   const ref = refDate(period, sp.date, today);
   const t = await getTranslations();
   const f = formatter(locale);
-  const s = await financialSummary(clinicId, period, ref);
+  const [s, options] = await Promise.all([
+    financialSummary(clinicId, period, ref),
+    period === "day" ? formOptions(clinicId, locale) : null,
+  ]);
+  const tabs = [
+    { value: "day", label: t("reports.daily") },
+    { value: "month", label: t("reports.monthly") },
+    { value: "year", label: t("reports.yearly") },
+  ] as const;
   const title =
     period === "day"
       ? t("reports.dailyTitle", { date: f.date(ref) })
@@ -39,17 +51,24 @@ export default async function ReportsPage({
   return (
     <>
       <PageHeader title={t("reports.title")} actions={<PrintButton label={t("common.print")} />} />
+      <nav className="no-print mb-4 flex gap-1 border-b border-zinc-200" aria-label={t("reports.period")}>
+        {tabs.map((tab) => (
+          <Link
+            key={tab.value}
+            href={`/reports?period=${tab.value}`}
+            aria-current={period === tab.value ? "page" : undefined}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${
+              period === tab.value
+                ? "border-brand-700 text-brand-800"
+                : "border-transparent text-zinc-500 hover:text-zinc-800"
+            }`}
+          >
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
       <form className="card no-print mb-6 flex flex-wrap items-end gap-4 py-3">
-        <div>
-          <label className="label" htmlFor="period">
-            {t("reports.period")}
-          </label>
-          <select className="input w-40" id="period" name="period" defaultValue={period}>
-            <option value="day">{t("reports.daily")}</option>
-            <option value="month">{t("reports.monthly")}</option>
-            <option value="year">{t("reports.yearly")}</option>
-          </select>
-        </div>
+        <input type="hidden" name="period" value={period} />
         <div>
           <label className="label" htmlFor="date">
             {t("common.date")}
@@ -73,10 +92,33 @@ export default async function ReportsPage({
         <button className="btn-secondary" type="submit">
           OK
         </button>
+        {period === "day" && (
+          <div className="flex items-center gap-1">
+            <Link
+              className="btn-ghost px-2"
+              href={`/reports?period=day&date=${addDays(ref, -1)}`}
+              aria-label={t("common.previous")}
+            >
+              <ChevronLeft className="size-5" aria-hidden />
+            </Link>
+            <Link
+              className="btn-ghost px-2"
+              href={`/reports?period=day&date=${addDays(ref, 1)}`}
+              aria-label={t("common.next")}
+            >
+              <ChevronRight className="size-5" aria-hidden />
+            </Link>
+            {ref !== today && (
+              <Link className="btn-ghost" href="/reports?period=day">
+                {t("common.today")}
+              </Link>
+            )}
+          </div>
+        )}
       </form>
 
       <h2 className="mb-4 text-xl font-bold">{title}</h2>
-      <Totals s={s} locale={locale} balanceLabel={t("reports.balance")} />
+      <Totals s={s} locale={locale} balanceLabel={period === "day" ? t("cash.dayTotal") : t("reports.balance")} />
       <ByMethod s={s} locale={locale} />
 
       {period === "year" && (
@@ -103,7 +145,7 @@ export default async function ReportsPage({
         </div>
       )}
 
-      {s.rows.length > 0 && (
+      {period !== "day" && s.rows.length > 0 && (
         <div className="card mb-6 overflow-x-auto p-0">
           <h3 className="border-b px-4 py-3 font-bold">
             {period === "year" ? t("reports.byMonth") : t("reports.byDay")}
@@ -156,12 +198,25 @@ export default async function ReportsPage({
         </div>
       )}
 
-      {s.entries.length > 0 && (
-        <div className="card mb-6 p-0">
-          <ReportEntries rows={s.entries} />
-        </div>
+      {options ? (
+        <CashBook
+          day={ref}
+          rows={s.entries.map((e) => ({
+            ...e,
+            patientName: (e as { patientName?: string | null }).patientName ?? null,
+          }))}
+          {...options}
+        />
+      ) : (
+        <>
+          {s.entries.length > 0 && (
+            <div className="card mb-6 p-0">
+              <ReportEntries rows={s.entries} />
+            </div>
+          )}
+          {s.income === 0 && s.expense === 0 && <Empty>{t("reports.empty")}</Empty>}
+        </>
       )}
-      {s.income === 0 && s.expense === 0 && <Empty>{t("reports.empty")}</Empty>}
       <p className="mt-6 hidden text-xs text-zinc-500 print:block">
         {t("reports.issuedAt", { when: f.dateTime(new Date()) })}
       </p>
