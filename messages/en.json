@@ -188,7 +188,7 @@
     "monthNet": "Month balance",
     "openCharges": "Open charges",
     "overdueCharges": "Overdue charges",
-    "today": "Today's Transactions"
+    "recent": "Recent Transactions"
   },
   "assistant": {
     "title": "Ask AI",
