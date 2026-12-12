@@ -6,6 +6,7 @@ import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
+import { IP_HEADERS } from "@/server/client-ip";
 import { extraOrigins, siteUrl } from "./site-url";
 import { MIN_PASSWORD } from "./validation";
 
@@ -48,6 +49,8 @@ export const auth = betterAuth({
     },
   },
   advanced: {
+    // Vercel sets these headers itself; a client cannot spoof them to dodge the rate limit.
+    ipAddress: { ipAddressHeaders: IP_HEADERS },
     useSecureCookies: process.env.NODE_ENV === "production",
     defaultCookieAttributes: { sameSite: "lax", httpOnly: true },
   },

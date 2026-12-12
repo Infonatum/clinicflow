@@ -1,0 +1,51 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { db } from "@/db";
+
+export type Limit = { max: number; windowSeconds: number };
+
+/** Limits used by server actions and routes. Keys are hashed, so no raw IP or email is stored. */
+export const LIMITS = {
+  loginPerIp: { max: 10, windowSeconds: 60 },
+  loginPerEmail: { max: 5, windowSeconds: 900 },
+  signupPerIp: { max: 5, windowSeconds: 3600 },
+  signupGlobal: { max: 50, windowSeconds: 86400 },
+  passwordChangePerUser: { max: 5, windowSeconds: 900 },
+  demoPerIp: { max: 5, windowSeconds: 3600 },
+  writesPerClinic: { max: 60, windowSeconds: 60 },
+  paymentLinksPerClinic: { max: 10, windowSeconds: 600 },
+} satisfies Record<string, Limit>;
+
+function keyOf(parts: string[]): string {
+  return createHash("sha256").update(parts.join("\u0000")).digest("hex").slice(0, 40);
+}
+
+/**
+ * Counts one hit for `parts` in a fixed window and reports whether it is within the limit.
+ * One atomic upsert, so parallel requests cannot slip past the limit.
+ */
+export async function hit(parts: string[], limit: Limit, now = Date.now()): Promise<boolean> {
+  const key = keyOf(parts);
+  const windowMs = limit.windowSeconds * 1000;
+  const rows = await db.execute<{ count: number }>(sql`
+    INSERT INTO app_rate_limits (key, count, window_start) VALUES (${key}, 1, ${now})
+    ON CONFLICT (key) DO UPDATE SET
+      count = CASE WHEN app_rate_limits.window_start <= ${now - windowMs} THEN 1 ELSE app_rate_limits.count + 1 END,
+      window_start = CASE WHEN app_rate_limits.window_start <= ${now - windowMs} THEN ${now}
+                          ELSE app_rate_limits.window_start END
+    RETURNING count`);
+  const count = Number(rows[0]?.count ?? 0);
+  return count <= limit.max;
+}
+
+/** Hits every limit (so each one counts the attempt) and returns false if any is exceeded. */
+export async function hitAll(checks: [string[], Limit][]): Promise<boolean> {
+  const results = await Promise.all(checks.map(([parts, limit]) => hit(parts, limit)));
+  return results.every(Boolean);
+}
+
+/** Drops windows that ended more than a day ago (called by the daily cron). */
+export async function pruneRateLimits(now = Date.now()) {
+  await db.execute(sql`DELETE FROM app_rate_limits WHERE window_start < ${now - 2 * 86400_000}`);
+}
