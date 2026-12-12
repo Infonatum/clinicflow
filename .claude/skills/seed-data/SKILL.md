@@ -6,8 +6,12 @@ description: Change or extend ClinicFlow's fictitious demo data (src/server/seed
 
 # Changing the demo seed
 
-The demo clinic ("Infonatum Clinic", id `00000000-0000-4000-8000-000000000001`) is rebuilt from
-`src/server/seed.ts` every day by the `/api/cron/reset-demo` cron and by `npm run db:seed`.
+There are two demo clinics, both rebuilt from `src/server/seed.ts` every day by the `/api/cron/reset-demo`
+cron and by `npm run db:seed`: the English "Infonatum Clinic" (id `00000000-0000-4000-8000-000000000001`,
+used by the evals and the MCP server) and the Portuguese "Clínica Infonatum" (id `...0002`). Their accounts and
+ids are in `src/lib/demo.ts`; what differs between them (names, descriptions, amounts, payment mix) is the
+`VARIANTS` table in the seed. The English variant must keep its exact random-draw sequence: draw anything
+Portuguese-only after the shared draws, and compare a hash of the English rows before and after a change.
 
 ## Rules
 

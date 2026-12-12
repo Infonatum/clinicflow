@@ -3,16 +3,14 @@
  * Dates are relative to a reference day so the demo always looks current;
  * SEED_REFERENCE_DATE freezes them for the evals.
  */
-import { en, Faker } from "@faker-js/faker";
+import { en, Faker, pt_BR } from "@faker-js/faker";
 import { hashPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "@/db/schema";
 import { addDays } from "@/lib/dates";
-import { DEMO_CLINIC_ID, DEMO_EMAIL } from "@/lib/demo";
-import type { PaymentMethod } from "@/lib/locale";
-
-const DEMO_USER_ID = "demo-user";
+import { DEMO_ACCOUNTS } from "@/lib/demo";
+import type { Locale, PaymentMethod } from "@/lib/locale";
 
 type Db = PostgresJsDatabase<typeof schema>;
 type Method = PaymentMethod;
@@ -21,38 +19,118 @@ function weekday(iso: string): number {
   return new Date(`${iso}T00:00:00Z`).getUTCDay();
 }
 
+/** A valid-looking but fictitious CPF (check digits computed from random digits). */
+function fakeCpf(digit: () => number): string {
+  const d = Array.from({ length: 9 }, digit);
+  for (const len of [9, 10]) {
+    const sum = d.slice(0, len).reduce((s, n, i) => s + n * (len + 1 - i), 0);
+    d.push(((sum * 10) % 11) % 10);
+  }
+  const s = d.join("");
+  return `${s.slice(0, 3)}.${s.slice(3, 6)}.${s.slice(6, 9)}-${s.slice(9)}`;
+}
+
+/**
+ * What differs between the English (US) and Portuguese (Brazil) demo clinics. Amount ranges are in
+ * the clinic's currency cents. The English values must keep the exact draw sequence the evals expect.
+ */
+const VARIANTS = {
+  en: {
+    faker: [en],
+    methods: [
+      // US private-practice mix.
+      { weight: 40, value: "card" },
+      { weight: 15, value: "hsa_fsa" },
+      { weight: 15, value: "cash" },
+      { weight: 10, value: "check" },
+      { weight: 10, value: "ach" },
+      { weight: 10, value: "zelle_venmo" },
+    ],
+    phone: (int: (a: number, b: number) => number) => `+1${int(201, 989)}555${String(int(0, 9999)).padStart(4, "0")}`,
+    income: { Consultation: "Consultation", Procedure: "Procedure" },
+    products: ["Foot cream", "Insoles", "Toe separator"],
+    amounts: { consultation: [12000, 25000], procedure: [30000, 90000], product: [2000, 8000] },
+    expenses: {
+      rent: ["Office rent", 350000],
+      utilities: ["Power, water and internet", [30000, 52000]],
+      payroll: ["Staff payroll", 620000],
+      supplies: ["Clinical supplies", [20000, 70000]],
+      taxes: ["Monthly taxes", [80000, 150000]],
+      refund: ["Refund to patient", [5000, 15000]],
+    },
+    transferMethod: "ach",
+    chargeDescriptions: ["Treatment plan", "Procedure package", "Orthotic insoles", "Follow-up sessions"],
+    chargeAmount: [15000, 120000],
+  },
+  pt: {
+    faker: [pt_BR, en],
+    methods: [
+      // Brazilian mix: Pix and card dominate.
+      { weight: 40, value: "card" },
+      { weight: 30, value: "pix" },
+      { weight: 20, value: "cash" },
+      { weight: 7, value: "ach" },
+      { weight: 3, value: "check" },
+    ],
+    phone: (int: (a: number, b: number) => number) =>
+      `+55${int(11, 99)}9${String(int(0, 9999)).padStart(4, "0")}${String(int(0, 9999)).padStart(4, "0")}`,
+    income: { Consultation: "Consulta", Procedure: "Procedimento" },
+    products: ["Creme para os pés", "Palmilhas", "Separador de dedos"],
+    amounts: { consultation: [20000, 45000], procedure: [50000, 150000], product: [3000, 12000] },
+    expenses: {
+      rent: ["Aluguel do consultório", 450000],
+      utilities: ["Luz, água e internet", [45000, 80000]],
+      payroll: ["Folha de pagamento", 950000],
+      supplies: ["Materiais clínicos", [30000, 110000]],
+      taxes: ["Impostos do mês", [120000, 230000]],
+      refund: ["Reembolso a paciente", [8000, 25000]],
+    },
+    transferMethod: "ach",
+    chargeDescriptions: [
+      "Plano de tratamento",
+      "Pacote de procedimentos",
+      "Palmilhas ortopédicas",
+      "Sessões de retorno",
+    ],
+    chargeAmount: [25000, 200000],
+  },
+} as const;
+
+/** Seeds both demo clinics (English and Portuguese). */
 export async function seedDemo(db: Db, opts: { referenceDate: string; password: string }) {
+  await seedDemoClinic(db, "en", opts);
+  await seedDemoClinic(db, "pt", opts);
+  return { clinicIds: [DEMO_ACCOUNTS.en.clinicId, DEMO_ACCOUNTS.pt.clinicId] };
+}
+
+async function seedDemoClinic(db: Db, locale: Locale, opts: { referenceDate: string; password: string }) {
   const R = opts.referenceDate;
-  const f = new Faker({ locale: [en] });
+  const V = VARIANTS[locale];
+  const A = DEMO_ACCOUNTS[locale];
+  const DEMO_CLINIC_ID = A.clinicId;
+  const DEMO_USER_ID = A.userId;
+  const f = new Faker({ locale: [...V.faker] });
   f.seed(20261212);
   const int = (min: number, max: number) => f.number.int({ min, max });
   const money = (min: number, max: number, step = 500) => Math.round(int(min, max) / step) * step; // cents
-  const method = (): Method =>
-    f.helpers.weightedArrayElement([
-      // US private-practice mix (the demo is in English). One draw per call, as before, so the
-      // sequence of later random values is unchanged.
-      { weight: 40, value: "card" as const },
-      { weight: 15, value: "hsa_fsa" as const },
-      { weight: 15, value: "cash" as const },
-      { weight: 10, value: "check" as const },
-      { weight: 10, value: "ach" as const },
-      { weight: 10, value: "zelle_venmo" as const },
-    ]);
+  const range = (r: readonly [number, number], step?: number) => money(r[0], r[1], step);
+  // One draw per call, so the sequence of later random values is unchanged.
+  const method = (): Method => f.helpers.weightedArrayElement(V.methods.map((m) => ({ ...m }))) as Method;
 
   await db.transaction(async (tx) => {
     // Clinic and user are kept (so open demo sessions survive a reset); domain rows are recreated.
     await tx
       .insert(schema.clinics)
-      .values({ id: DEMO_CLINIC_ID, name: "Infonatum Clinic", isDemo: true })
-      .onConflictDoUpdate({ target: schema.clinics.id, set: { name: "Infonatum Clinic", isDemo: true } });
+      .values({ id: DEMO_CLINIC_ID, name: A.clinicName, isDemo: true })
+      .onConflictDoUpdate({ target: schema.clinics.id, set: { name: A.clinicName, isDemo: true } });
     await tx
       .insert(schema.user)
-      .values({ id: DEMO_USER_ID, name: "Demo", email: DEMO_EMAIL, emailVerified: true, clinicId: DEMO_CLINIC_ID })
+      .values({ id: DEMO_USER_ID, name: "Demo", email: A.email, emailVerified: true, clinicId: DEMO_CLINIC_ID })
       .onConflictDoNothing();
     const hash = await hashPassword(opts.password);
     await tx.delete(schema.account).where(eq(schema.account.userId, DEMO_USER_ID));
     await tx.insert(schema.account).values({
-      id: "demo-account",
+      id: `${A.idPrefix}-account`,
       accountId: DEMO_USER_ID,
       providerId: "credential",
       userId: DEMO_USER_ID,
@@ -69,11 +147,13 @@ export async function seedDemo(db: Db, opts: { referenceDate: string; password: 
       const first = f.person.firstName();
       const last = f.person.lastName();
       return {
-        id: `demo-patient-${String(i + 1).padStart(2, "0")}`,
+        id: `${A.idPrefix}-patient-${String(i + 1).padStart(2, "0")}`,
         clinicId: DEMO_CLINIC_ID,
         fullName: `${first} ${last}`,
-        phone: `+1${int(201, 989)}555${String(int(0, 9999)).padStart(4, "0")}`,
-        email: f.datatype.boolean(0.7) ? `${first}.${last}@example.com`.toLowerCase() : null,
+        phone: V.phone(int),
+        email: f.datatype.boolean(0.7)
+          ? `${first}.${last}@example.com`.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, "").toLowerCase()
+          : null,
         birthDate: addDays(R, -int(18 * 365, 85 * 365)),
         taxId: null,
         notes: null,
@@ -81,6 +161,8 @@ export async function seedDemo(db: Db, opts: { referenceDate: string; password: 
         createdAt: new Date(`${addDays(R, -int(700, 1100))}T12:00:00Z`),
       };
     });
+    // CPF only exists in the Portuguese demo; drawn after everything else so the English sequence is unchanged.
+    if (locale === "pt") for (const p of patients) (p as { taxId: string | null }).taxId = fakeCpf(() => int(0, 9));
     await tx.insert(schema.patients).values(patients);
     const active = patients.filter((p) => !p.archivedAt);
 
@@ -105,17 +187,16 @@ export async function seedDemo(db: Db, opts: { referenceDate: string; password: 
           ]);
           const amountCents =
             kind === "Consultation"
-              ? money(12000, 25000)
+              ? range(V.amounts.consultation)
               : kind === "Procedure"
-                ? money(30000, 90000)
-                : money(2000, 8000);
+                ? range(V.amounts.procedure)
+                : range(V.amounts.product);
           const m = method();
           entries.push({
             clinicId: DEMO_CLINIC_ID,
             date: day,
             type: "income",
-            description:
-              kind === "Product sale" ? f.helpers.arrayElement(["Foot cream", "Insoles", "Toe separator"]) : kind,
+            description: kind === "Product sale" ? f.helpers.arrayElement([...V.products]) : V.income[kind],
             category: kind,
             amountCents,
             paymentMethod: m,
@@ -124,7 +205,7 @@ export async function seedDemo(db: Db, opts: { referenceDate: string; password: 
           });
         }
       }
-      const expense = (description: string, category: string, amountCents: number, m: Method = "ach") =>
+      const expense = (description: string, category: string, amountCents: number, m: Method = V.transferMethod) =>
         entries.push({
           clinicId: DEMO_CLINIC_ID,
           date: day,
@@ -135,18 +216,14 @@ export async function seedDemo(db: Db, opts: { referenceDate: string; password: 
           paymentMethod: m,
           createdAt: at(day),
         });
-      if (dom === 5) expense("Office rent", "Rent", 350000);
-      if (dom === 10) expense("Power, water and internet", "Utilities", money(30000, 52000, 100));
-      if (dom === 1) expense("Staff payroll", "Salaries", 620000);
+      const X = V.expenses;
+      if (dom === 5) expense(X.rent[0], "Rent", X.rent[1]);
+      if (dom === 10) expense(X.utilities[0], "Utilities", range(X.utilities[1], 100));
+      if (dom === 1) expense(X.payroll[0], "Salaries", X.payroll[1]);
       if (dom === 8 || dom === 22)
-        expense(
-          "Clinical supplies",
-          "Supplies",
-          money(20000, 70000, 100),
-          f.helpers.arrayElement(["card", "ach"] as const),
-        );
-      if (dom === 20) expense("Monthly taxes", "Taxes", money(80000, 150000, 100));
-      if (dom === 15 && f.datatype.boolean(0.3)) expense("Refund to patient", "Refund", money(5000, 15000), "card");
+        expense(X.supplies[0], "Supplies", range(X.supplies[1], 100), f.helpers.arrayElement(["card", "ach"] as const));
+      if (dom === 20) expense(X.taxes[0], "Taxes", range(X.taxes[1], 100));
+      if (dom === 15 && f.datatype.boolean(0.3)) expense(X.refund[0], "Refund", range(X.refund[1]), "card");
     }
     // ---------------------------------------------------------------- charges
     const chargePatients = f.helpers.arrayElements(active, 16);
@@ -154,16 +231,11 @@ export async function seedDemo(db: Db, opts: { referenceDate: string; password: 
       const due = addDays(R, i < 6 ? -int(5, 60) : i < 11 ? int(1, 30) : -int(30, 120)); // 0-5 overdue, 6-10 upcoming, 11-15 older
       const status: "open" | "paid" | "cancelled" = i < 11 ? "open" : i < 14 ? "paid" : "cancelled";
       return {
-        id: `demo-charge-${String(i + 1).padStart(2, "0")}`,
+        id: `${A.idPrefix}-charge-${String(i + 1).padStart(2, "0")}`,
         clinicId: DEMO_CLINIC_ID,
         patientId: p.id,
-        description: f.helpers.arrayElement([
-          "Treatment plan",
-          "Procedure package",
-          "Orthotic insoles",
-          "Follow-up sessions",
-        ]),
-        amountCents: money(15000, 120000, 1000),
+        description: f.helpers.arrayElement([...V.chargeDescriptions]),
+        amountCents: range(V.chargeAmount, 1000),
         dueDate: due,
         status,
         paidAt: status === "paid" ? new Date(`${due}T15:00:00Z`) : null,
@@ -192,5 +264,4 @@ export async function seedDemo(db: Db, opts: { referenceDate: string; password: 
 
     for (let i = 0; i < entries.length; i += 500) await tx.insert(schema.cashEntries).values(entries.slice(i, i + 500));
   });
-  return { clinicId: DEMO_CLINIC_ID };
 }
