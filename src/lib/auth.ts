@@ -1,6 +1,7 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -64,6 +65,21 @@ export const auth = betterAuth({
         },
       },
     },
+  },
+  hooks: {
+    // Demo accounts are shared by every visitor: nobody may change its password or profile,
+    // whether through the Settings form or by calling the auth routes directly.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/change-password" && ctx.path !== "/update-user") return;
+      const session = await getSessionFromCtx(ctx);
+      const clinicId = (session?.user as { clinicId?: string } | undefined)?.clinicId;
+      if (!clinicId) return;
+      const clinic = await db.query.clinics.findFirst({
+        where: (c, { eq }) => eq(c.id, clinicId),
+        columns: { isDemo: true },
+      });
+      if (clinic?.isDemo) throw new APIError("FORBIDDEN", { message: "DEMO_ACCOUNT_LOCKED" });
+    }),
   },
   plugins: [nextCookies()],
 });

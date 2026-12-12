@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { SettingsForm } from "@/components/SettingsForm";
 import { PageHeader } from "@/components/ui";
@@ -20,9 +21,12 @@ export default async function SettingsPage() {
         <LocaleSwitcher />
         <p className="text-sm text-zinc-500">{t("settings.languageHint")}</p>
       </div>
-      <div className="card">
+      <div className="card mb-6">
         <h2 className="font-bold">{t("settings.account")}</h2>
         <p className="mt-1 text-sm text-zinc-600">{session.email}</p>
+      </div>
+      <div className="card">
+        <ChangePasswordForm disabled={session.isDemo} />
       </div>
     </>
   );

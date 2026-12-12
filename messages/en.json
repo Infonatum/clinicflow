@@ -216,7 +216,16 @@
     "title": "Settings",
     "clinicName": "Clinic name",
     "account": "Account",
-    "languageHint": "The language also sets the currency and the time zone."
+    "languageHint": "The language also sets the currency and the time zone.",
+    "changePassword": "Change password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "passwordChanged": "Password changed. Other devices were signed out.",
+    "wrongPassword": "Current password is incorrect.",
+    "samePassword": "Choose a password different from the current one.",
+    "passwordMismatch": "The passwords do not match.",
+    "demoPassword": "The demo account is shared by every visitor, so its password can't be changed."
   },
   "errors": {
     "required": "This field is required.",
