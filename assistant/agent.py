@@ -103,6 +103,9 @@ class Assistant:
 
         with connect(self.settings.database_url) as conn:
             for _ in range(MAX_ROUNDS):
+                if result.output_tokens >= self.settings.max_output_tokens_per_question:
+                    result.answer = _error_answer("This question needs too much work. Please ask a narrower question.")
+                    break
                 response = self._create(system, messages)
                 result.input_tokens += response.usage.input_tokens
                 result.output_tokens += response.usage.output_tokens

@@ -9,7 +9,9 @@ class Settings:
     token_secret: str
     model: str
     max_tool_calls: int = 6
-    max_tokens: int = 16000
+    max_tokens: int = 16000  # per model call (thinking counts against it)
+    # Cost cap for one question: no new model call starts once the question has used this many output tokens.
+    max_output_tokens_per_question: int = 24000
 
 
 def readonly_database_url(env: dict[str, str]) -> str:

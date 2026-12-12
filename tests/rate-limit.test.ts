@@ -52,3 +52,16 @@ describe.skipIf(!process.env.DATABASE_URL)("rate limit (database)", () => {
     ).toBe(false);
   });
 });
+
+describe.skipIf(!process.env.DATABASE_URL)("assistant caps", () => {
+  it("demo questions are capped per IP whatever the sandbox", async () => {
+    const { consumeAssistantQuestion, LIMITS } = await import("@/server/rate-limit");
+    const ip = `198.51.100.${Math.floor(Math.random() * 250)}-${crypto.randomUUID()}`;
+    const results = [];
+    for (let i = 0; i <= LIMITS.assistantDemoPerIp.max; i++)
+      results.push(await consumeAssistantQuestion({ clinicId: crypto.randomUUID(), isDemo: true, ip }));
+    expect(results.slice(0, -1).every((r) => r.ok)).toBe(true);
+    expect(results.at(-1)?.ok).toBe(false);
+    expect(results.at(-2)?.remaining).toBe(0);
+  });
+});

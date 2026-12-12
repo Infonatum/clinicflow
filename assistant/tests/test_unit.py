@@ -76,3 +76,41 @@ def test_readonly_url_is_derived_from_main_url():
         == "postgres://clinicflow_ro:p%40ss%2Fword%3A1@ep-x-pooler.neon.tech/neondb?sslmode=require"
     )
     assert readonly_database_url({**env, "DATABASE_URL_READONLY": "postgres://x"}) == "postgres://x"
+
+
+def test_output_token_budget_stops_the_loop(monkeypatch):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
+    from assistant import agent
+    from assistant.auth_token import Context
+    from assistant.config import Settings
+
+    @contextmanager
+    def fake_connect(_url):
+        yield None
+
+    monkeypatch.setattr(agent, "connect", fake_connect)
+    monkeypatch.setattr(agent, "run_tool", lambda *_: {"total_cents": 100})
+
+    calls = []
+
+    class FakeMessages:
+        def create(self, **_kwargs):
+            calls.append(1)
+            block = SimpleNamespace(type="tool_use", id=f"t{len(calls)}", name="get_financial_summary", input={})
+            return SimpleNamespace(
+                stop_reason="tool_use",
+                content=[block],
+                usage=SimpleNamespace(input_tokens=100, output_tokens=10_000),
+                model="test-model",
+            )
+
+    client = SimpleNamespace(beta=SimpleNamespace(messages=FakeMessages()))
+    settings = Settings(database_url="x", token_secret="s" * 32, model="test-model", max_tool_calls=50)
+    ctx = Context(clinic_id="c", today="2026-12-10", locale="en", currency="USD")
+    result = agent.Assistant(settings, client=client).ask("How much did we earn?", ctx)
+    # 3 calls reach 30,000 output tokens, past the 24,000 budget: no fourth call starts.
+    assert len(calls) == 3
+    assert result.answer.confidence == "low"
+    assert "narrower" in result.answer.answer

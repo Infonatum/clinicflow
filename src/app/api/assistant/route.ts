@@ -1,4 +1,4 @@
-import { and, count, eq, gte } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -8,12 +8,13 @@ import { assistantResponseSchema } from "@/lib/assistant-schema";
 import { hashIp, signAssistantToken } from "@/lib/assistant-token";
 import { auth } from "@/lib/auth";
 import { siteUrl } from "@/lib/site-url";
+import { clientIp } from "@/server/client-ip";
+import { consumeAssistantQuestion } from "@/server/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const LIMITS = { demoPerIpHour: 10, demoPerDay: 50, accountPerHour: 30 };
 const body = z.object({ question: z.string().trim().min(2).max(500) });
 
 export async function POST(req: Request) {
@@ -34,32 +35,14 @@ export async function POST(req: Request) {
     where: eq(schema.clinics.id, clinicId),
     columns: { isDemo: true },
   });
-  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || "unknown";
+  const ip = clientIp(h);
   const ipHash = hashIp(ip, secret);
-  const hourAgo = new Date(Date.now() - 3600_000);
-  const dayAgo = new Date(Date.now() - 86400_000);
-  const countWhere = async (...conds: Parameters<typeof and>) =>
-    (
-      await db
-        .select({ n: count() })
-        .from(schema.assistantRequests)
-        .where(and(...conds))
-    )[0]?.n ?? 0;
+  // Counted before calling the model, so parallel requests cannot bypass the caps.
+  const { ok, remaining } = await consumeAssistantQuestion({ clinicId, isDemo: Boolean(clinic?.isDemo), ip });
+  if (!ok) return NextResponse.json({ error: "assistant.limit" }, { status: 429 });
 
-  let remaining: number;
+  // Logged for the usage history (question, answer, tokens).
   const ar = schema.assistantRequests;
-  if (clinic?.isDemo) {
-    const [perIp, perDay] = await Promise.all([
-      countWhere(eq(ar.clinicId, clinicId), eq(ar.ipHash, ipHash), gte(ar.createdAt, hourAgo)),
-      countWhere(eq(ar.clinicId, clinicId), gte(ar.createdAt, dayAgo)),
-    ]);
-    remaining = Math.min(LIMITS.demoPerIpHour - perIp, LIMITS.demoPerDay - perDay);
-  } else {
-    remaining = LIMITS.accountPerHour - (await countWhere(eq(ar.clinicId, clinicId), gte(ar.createdAt, hourAgo)));
-  }
-  if (remaining <= 0) return NextResponse.json({ error: "assistant.limit" }, { status: 429 });
-
-  // Count the attempt before calling the model so parallel requests cannot bypass the limit.
   const [row] = await db
     .insert(ar)
     .values({ clinicId, userId: session.user.id, ipHash, question: parsed.data.question })
@@ -97,5 +80,5 @@ export async function POST(req: Request) {
       })
       .where(eq(ar.id, row.id));
 
-  return NextResponse.json({ ...valid.data, remaining: remaining - 1 });
+  return NextResponse.json({ ...valid.data, remaining });
 }
