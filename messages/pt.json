@@ -9,7 +9,6 @@
   "nav": {
     "dashboard": "Visão geral",
     "patients": "Pacientes",
-    "charges": "Pagamentos pendentes",
     "cash": "Caixa do dia",
     "reports": "Relatórios",
     "settings": "Configurações"

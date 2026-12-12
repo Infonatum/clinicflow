@@ -79,7 +79,7 @@ export async function saveCharge(_: ActionResult, form: FormData): Promise<Actio
   } catch (e) {
     return ruleError(e);
   }
-  revalidatePath("/charges");
+  revalidatePath("/dashboard");
   revalidatePath(`/patients/${parsed.data.patientId}`);
   return { ok: true };
 }
@@ -91,7 +91,7 @@ export async function cancelCharge(id: string): Promise<ActionResult> {
   } catch (e) {
     return ruleError(e);
   }
-  revalidatePath("/charges");
+  revalidatePath("/dashboard");
   revalidatePath("/patients", "layout");
   return { ok: true };
 }
