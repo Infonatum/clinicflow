@@ -113,6 +113,19 @@ Generate local secrets with `openssl rand -base64 32` (`BETTER_AUTH_SECRET`, `AS
 `CRON_SECRET`, `DEMO_USER_PASSWORD`). Stripe needs a **test** key; forward webhooks with
 `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
 
+## Deploy to Vercel
+
+1. Import the repository in Vercel (framework preset: Next.js). The build runs `npm run db:migrate` before
+   `next build`, so the schema is always current.
+2. Add a Neon database from the project's Storage tab; it sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+3. Set the other variables from `.env.example` for Production (and Preview if you use it): `BETTER_AUTH_SECRET`,
+   `BETTER_AUTH_URL` (the production URL), `DEMO_USER_PASSWORD`, `ASSISTANT_TOKEN_SECRET`, `CRON_SECRET`,
+   `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`, `STRIPE_SECRET_KEY` (test key), `STRIPE_WEBHOOK_SECRET`,
+   `ANTHROPIC_API_KEY`.
+4. Redeploy, then run the `reset-demo` cron once from Settings → Cron Jobs to create the demo clinic.
+5. In Stripe (test mode), add a webhook to `https://<your-domain>/api/stripe/webhook` for
+   `checkout.session.completed` and copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
+
 ## Tests and evals
 
 ```bash
