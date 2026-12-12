@@ -9,12 +9,14 @@ import { Panel } from "./Panel";
 import { Empty } from "./ui";
 
 export function CashBook({
+  title,
   day,
   rows,
   categories,
   patients,
   charges,
 }: {
+  title?: string;
   day: string;
   rows: EntryRow[];
   categories: { income: string[]; expense: string[] };
@@ -39,7 +41,7 @@ export function CashBook({
           <ArrowDownCircle className="size-4" aria-hidden /> {t("newExpense")}
         </button>
       </div>
-      <h2 className="mb-2 font-bold">{t("entries")}</h2>
+      <h2 className="mb-2 font-bold">{title ?? t("entries")}</h2>
       {rows.length === 0 ? (
         <Empty>{t("noEntries")}</Empty>
       ) : (
