@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sq
 import { db, schema } from "@/db";
 import type { Period } from "@/lib/dates";
 import { periodRange } from "@/lib/dates";
-import { chargeState, DEFAULT_CATEGORIES, type EntryType, summarize } from "@/lib/finance";
+import { chargeState, DEFAULT_CATEGORIES, type EntryType, type PaymentMethod, summarize } from "@/lib/finance";
 
 /**
  * Data-access layer. Every function takes the clinicId from the server-side session
@@ -217,7 +217,7 @@ export type EntryValues = {
   description: string;
   category: string;
   amountCents: number;
-  paymentMethod: "card" | "cash" | "pix";
+  paymentMethod: PaymentMethod;
   patientId: string | null;
   chargeId: string | null;
   source?: "manual" | "stripe";

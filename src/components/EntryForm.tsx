@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useState } from "react";
 import { saveEntry } from "@/actions/domain";
+import { type PaymentMethod, paymentMethodsFor } from "@/lib/locale";
 import { useFormat } from "./format";
 import { FieldError } from "./ui";
 
@@ -13,7 +14,7 @@ export type EntryFormValue = {
   description: string;
   category: string;
   amountCents?: number;
-  paymentMethod?: "card" | "cash" | "pix";
+  paymentMethod?: PaymentMethod;
   patientId?: string | null;
   chargeId?: string | null;
 };
@@ -41,9 +42,7 @@ export function EntryForm({
   const fe = state?.fieldErrors ?? {};
   const err = (k: string) => (fe[k] ? t(fe[k] as never) : undefined);
   const income = value.type === "income";
-  const methods = (["card", "cash", "pix"] as const).filter(
-    (m) => m !== "pix" || f.settings.showPix || value.paymentMethod === "pix",
-  );
+  const methods = paymentMethodsFor(f.locale, value.paymentMethod);
   const charge = charges.find((c) => c.id === chargeId);
 
   useEffect(() => {
@@ -133,7 +132,7 @@ export function EntryForm({
         >
           {methods.map((m) => (
             <option key={m} value={m}>
-              {t(`methods.${m === "pix" && !f.settings.showPix ? "pixForeign" : m}`)}
+              {t(`methods.${m}`)}
             </option>
           ))}
         </select>

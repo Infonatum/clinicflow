@@ -76,7 +76,7 @@ export default async function PatientsPage({
                     </Link>{" "}
                     {p.archivedAt && <Badge>{t("archived")}</Badge>}
                   </td>
-                  <td className="td tabular-nums">{phone === "br" ? formatPhone(p.phone) : p.phone}</td>
+                  <td className="td tabular-nums">{formatPhone(p.phone, phone)}</td>
                   <td className="td">
                     {p.birthDate ? `${f.date(p.birthDate)} · ${t("age", { age: ageOn(p.birthDate, today) })}` : "—"}
                   </td>

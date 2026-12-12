@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { chargeState, type SummaryEntry, summarize } from "@/lib/finance";
+import { chargeState, type PaymentMethod, type SummaryEntry, summarize } from "@/lib/finance";
 
 let n = 0;
 const e = (
   date: string,
   type: "income" | "expense",
   amountCents: number,
-  paymentMethod: "card" | "cash" | "pix" = "card",
+  paymentMethod: PaymentMethod = "card",
   category = "",
 ): SummaryEntry => ({
   id: `e${++n}`,
@@ -31,7 +31,7 @@ describe("summarize (legacy rules)", () => {
   it("daily: totals, by method, entries, no breakdown rows", () => {
     const s = summarize("day", "2026-03-01", data);
     expect([s.income, s.expense, s.net]).toEqual([10000, 3000, 7000]);
-    expect(s.incomeByMethod).toEqual({ card: 10000, cash: 0, pix: 0 });
+    expect(s.incomeByMethod).toEqual({ card: 10000, cash: 0, pix: 0, check: 0, ach: 0, zelle_venmo: 0, hsa_fsa: 0 });
     expect(s.expenseByMethod.pix).toBe(3000);
     expect(s.rows).toEqual([]);
     expect(s.entries).toHaveLength(2);

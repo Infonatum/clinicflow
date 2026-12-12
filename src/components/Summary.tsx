@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import type { FinancialSummary } from "@/lib/finance";
-import { PAYMENT_METHODS } from "@/lib/finance";
+import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/finance";
 import { formatter } from "@/lib/format";
 import type { Locale } from "@/lib/locale";
 import { Stat } from "./ui";
@@ -28,9 +28,12 @@ export async function Totals({
 export async function ByMethod({ s, locale }: { s: FinancialSummary; locale: Locale }) {
   const t = await getTranslations();
   const f = formatter(locale);
-  const methods = PAYMENT_METHODS.filter(
-    (m) => m !== "pix" || f.settings.showPix || s.incomeByMethod.pix || s.expenseByMethod.pix,
-  );
+  const offered: readonly PaymentMethod[] = f.settings.paymentMethods;
+  // This language's methods, then any other method that has amounts in the period.
+  const methods = [
+    ...offered,
+    ...PAYMENT_METHODS.filter((m) => !offered.includes(m) && (s.incomeByMethod[m] || s.expenseByMethod[m])),
+  ];
   return (
     <div className="card mb-6 overflow-x-auto p-0">
       <table className="w-full">
@@ -48,9 +51,7 @@ export async function ByMethod({ s, locale }: { s: FinancialSummary; locale: Loc
             const e = s.expenseByMethod[m];
             return (
               <tr key={m}>
-                <td className="td font-medium">
-                  {t(`methods.${m === "pix" && !f.settings.showPix ? "pixForeign" : m}`)}
-                </td>
+                <td className="td font-medium">{t(`methods.${m}`)}</td>
                 <td className="td text-right tabular-nums text-emerald-700">{f.money(i)}</td>
                 <td className="td text-right tabular-nums text-red-700">{f.money(e)}</td>
                 <td className={`td text-right font-semibold tabular-nums ${i - e < 0 ? "text-red-700" : ""}`}>

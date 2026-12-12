@@ -36,7 +36,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
       <PageHeader
         title={patient.fullName}
         subtitle={[
-          phone === "br" ? formatPhone(patient.phone) : patient.phone,
+          formatPhone(patient.phone, phone),
           patient.email,
           patient.birthDate
             ? `${f.date(patient.birthDate)} (${t("patients.age", { age: ageOn(patient.birthDate, today) })})`

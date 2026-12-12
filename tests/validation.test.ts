@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { addDays, isIsoDate, periodRange, todayIn } from "@/lib/dates";
+import { formatter } from "@/lib/format";
+import { paymentMethodsFor } from "@/lib/locale";
 import { formatMoney, parseMoneyToCents } from "@/lib/money";
 import {
   ageOn,
   entryInput,
+  formatPhone,
   isValidName,
   normalizeCpf,
   normalizePhone,
@@ -22,9 +25,23 @@ describe("phones", () => {
     expect(normalizePhone("55 85 3333-4444", "pt")).toBe("+558533334444");
     expect(normalizePhone("0800 123", "pt")).toBeNull();
   });
+  it("US numbers become E.164", () => {
+    expect(normalizePhone("(212) 555-0100", "en")).toBe("+12125550100");
+    expect(normalizePhone("1-305-555-0142", "en")).toBe("+13055550142");
+    expect(normalizePhone("212 555 01", "en")).toBeNull();
+    expect(normalizePhone("(012) 555-0100", "en")).toBeNull();
+    expect(normalizePhone("(212) 155-0100", "en")).toBeNull();
+  });
   it("international numbers need a +", () => {
     expect(normalizePhone("+1 212 555 0100", "en")).toBe("+12125550100");
-    expect(normalizePhone("212 555 0100", "en")).toBeNull();
+    expect(normalizePhone("+44 20 7946 0958", "en")).toBe("+442079460958");
+    expect(normalizePhone("+55 11 99999-0000", "pt")).toBe("+5511999990000");
+  });
+  it("formats phones for the language", () => {
+    expect(formatPhone("+12125550100", "us")).toBe("(212) 555-0100");
+    expect(formatPhone("+5511999990000", "br")).toBe("(11) 99999-0000");
+    expect(formatPhone("+5511999990000", "us")).toBe("+5511999990000");
+    expect(formatPhone("+12125550100", "br")).toBe("+12125550100");
   });
 });
 
@@ -72,6 +89,21 @@ describe("entries", () => {
     });
     expect(r.success).toBe(false);
   });
+  it.each(["card", "cash", "check", "ach", "zelle_venmo", "hsa_fsa", "pix"])("accepts method %s", (m) => {
+    const r = entryInput.safeParse({
+      type: "income",
+      date: "2026-01-01",
+      description: "Visit",
+      amountCents: 100,
+      paymentMethod: m,
+    });
+    expect(r.success).toBe(true);
+  });
+  it("offers US methods in English and Pix only in Portuguese", () => {
+    expect(paymentMethodsFor("en")).toEqual(["card", "cash", "check", "ach", "zelle_venmo", "hsa_fsa"]);
+    expect(paymentMethodsFor("pt")).toContain("pix");
+    expect(paymentMethodsFor("en", "pix")).toContain("pix"); // editing keeps the recorded method
+  });
 });
 
 describe("money and dates", () => {
@@ -85,6 +117,12 @@ describe("money and dates", () => {
   it("formats with the language currency", () => {
     expect(formatMoney(123456, "en")).toBe("$1,234.56");
     expect(formatMoney(123456, "pt").replace(/\s/g, " ")).toBe("R$ 1.234,56");
+  });
+  it("formats en-US dates as MMM D, YYYY with a 12-hour clock", () => {
+    const f = formatter("en");
+    expect(f.date("2026-12-12")).toBe("Dec 12, 2026");
+    expect(f.dateTime(new Date("2026-12-12T20:14:00Z")).replace(/\s/g, " ")).toBe("Dec 12, 2026, 8:14 PM");
+    expect(formatter("pt").date("2026-12-12")).toMatch(/12 de dez\.? de 2026/);
   });
   it("date helpers", () => {
     expect(isIsoDate("2026-02-30")).toBe(false);

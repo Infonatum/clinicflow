@@ -29,18 +29,22 @@ multi-user clinics, Pix QR code generation, data import from the legacy system.
 
 The language is chosen on the home page (and in the app header) and stored in a cookie. It drives everything:
 
-| Language          | Locale  | Currency | Time zone           | Phone field                                   | Tax ID field                 | "Pix" method |
-| ----------------- | ------- | -------- | ------------------- | --------------------------------------------- | ---------------------------- | ------------ |
-| English (default) | `en-US` | USD      | `UTC`               | international (E.164, e.g. `+1 212 555 0100`) | hidden                       | hidden       |
-| Português         | `pt-BR` | BRL      | `America/Sao_Paulo` | BR mask `(11) 99999-9999`                     | CPF (optional, check digits) | shown        |
+| Language          | Locale  | Currency | Time zone           | Phone field                                 | Tax ID field                 | Payment methods offered                               |
+| ----------------- | ------- | -------- | ------------------- | ------------------------------------------- | ---------------------------- | ----------------------------------------------------- |
+| English (default) | `en-US` | USD      | `UTC`               | US `(212) 555-0100`, or international `+…`  | hidden                       | card, cash, check, ACH, Zelle / Venmo, HSA / FSA      |
+| Português         | `pt-BR` | BRL      | `America/Sao_Paulo` | BR mask `(11) 99999-9999`, or international | CPF (optional, check digits) | cartão, dinheiro, Pix, transferência bancária, cheque |
 
 Rules:
 
 - Amounts are stored as **integer cents without a currency**; the display currency follows the language
   (demo data reads as dollars in English and reais in Portuguese). Stripe Checkout uses the current currency.
 - "Today", the cash-book day and report periods are computed in the language's time zone.
-- Payment methods: `card`, `cash`, `pix`. `pix` is offered and listed only in Portuguese; in English, existing
-  `pix` entries still count in totals and are labelled "Pix (bank transfer)". _(Confirmed 2026-12-12.)_
+- Payment methods (enum `payment_method`): `card` (credit/debit), `cash`, `pix`, `check`, `ach` (ACH / bank
+  transfer), `zelle_venmo`, `hsa_fsa`. Each language offers its own subset (table above). Entries recorded with a
+  method of the other language still count in totals, show in the by-method table and keep their method when
+  edited. `pix` is never offered in English. _(Pix rule confirmed 2026-12-12; US methods added 2026-12-12.)_
+- English UI terms (US private practice): Overview, Patients, Outstanding Balances, Daily Summary, Reports, Ask AI,
+  Settings, in Title Case for navigation and page titles. Dates read `Dec 12, 2026`, times use a 12-hour clock.
 - CPF is stored when entered in Portuguese and simply not shown in English.
 - UI strings via `next-intl` with `en` and `pt-BR` message files; a CI check fails on missing keys.
 
@@ -101,18 +105,18 @@ Extra field on user: `clinic_id uuid FK`. One user ↔ one clinic in v0.1. Sign-
 
 ### patients
 
-| Field       | Type             | Rules                                                                                          |
-| ----------- | ---------------- | ---------------------------------------------------------------------------------------------- |
-| id          | uuid PK          |                                                                                                |
-| clinic_id   | uuid FK          |                                                                                                |
-| full_name   | text             | required, 2–150 chars, letters/space/`'`/`-`/`.`, no digits (legacy rule)                      |
-| phone       | text             | required; stored E.164; validated by locale (BR 10–11 digits with area code, or international) |
-| email       | text null        | ≤120, lowercase, simple pattern                                                                |
-| birth_date  | date null        | not in the future, age ≤ 120                                                                   |
-| tax_id      | text null        | CPF, only collected in Portuguese; valid check digits; stored `000.000.000-00`                 |
-| notes       | text null        | ≤1000, administrative only (UI hint: "no health information")                                  |
-| archived_at | timestamptz null | archive = set; restore = null                                                                  |
-| created_at  | timestamptz      |                                                                                                |
+| Field       | Type             | Rules                                                                                                               |
+| ----------- | ---------------- | ------------------------------------------------------------------------------------------------------------------- |
+| id          | uuid PK          |                                                                                                                     |
+| clinic_id   | uuid FK          |                                                                                                                     |
+| full_name   | text             | required, 2–150 chars, letters/space/`'`/`-`/`.`, no digits (legacy rule)                                           |
+| phone       | text             | required; stored E.164; validated by locale (US 10 digits, BR 10–11 digits with area code, or international with +) |
+| email       | text null        | ≤120, lowercase, simple pattern                                                                                     |
+| birth_date  | date null        | not in the future, age ≤ 120                                                                                        |
+| tax_id      | text null        | CPF, only collected in Portuguese; valid check digits; stored `000.000.000-00`                                      |
+| notes       | text null        | ≤1000, administrative only (UI hint: "no health information")                                                       |
+| archived_at | timestamptz null | archive = set; restore = null                                                                                       |
+| created_at  | timestamptz      |                                                                                                                     |
 
 Patients with charges or entries cannot be deleted, only archived (legacy rule). Patients without history can be deleted.
 
@@ -135,21 +139,21 @@ Derived: `paid_cents` = sum of income entries linked to the charge; status becom
 
 ### cash_entries (the cash book; a payment _is_ an income entry)
 
-| Field           | Type                       | Rules                                          |
-| --------------- | -------------------------- | ---------------------------------------------- |
-| id              | uuid PK                    |                                                |
-| clinic_id       | uuid FK                    |                                                |
-| date            | date                       | business day (clinic time zone), default today |
-| type            | enum `income`, `expense`   |                                                |
-| description     | text                       | required, ≤200                                 |
-| category        | text                       | ≤60, optional, suggestions below               |
-| amount_cents    | int                        | > 0, ≤ 100,000,000                             |
-| payment_method  | enum `card`, `cash`, `pix` | required for both types                        |
-| patient_id      | uuid FK null               | income only                                    |
-| charge_id       | uuid FK null               | income only; implies patient_id                |
-| source          | enum `manual`, `stripe`    |                                                |
-| stripe_event_id | text null unique           | idempotency for webhooks                       |
-| created_at      | timestamptz                | ordering tiebreaker                            |
+| Field           | Type                                                                 | Rules                                          |
+| --------------- | -------------------------------------------------------------------- | ---------------------------------------------- |
+| id              | uuid PK                                                              |                                                |
+| clinic_id       | uuid FK                                                              |                                                |
+| date            | date                                                                 | business day (clinic time zone), default today |
+| type            | enum `income`, `expense`                                             |                                                |
+| description     | text                                                                 | required, ≤200                                 |
+| category        | text                                                                 | ≤60, optional, suggestions below               |
+| amount_cents    | int                                                                  | > 0, ≤ 100,000,000                             |
+| payment_method  | enum `card`, `cash`, `pix`, `check`, `ach`, `zelle_venmo`, `hsa_fsa` | required for both types                        |
+| patient_id      | uuid FK null                                                         | income only                                    |
+| charge_id       | uuid FK null                                                         | income only; implies patient_id                |
+| source          | enum `manual`, `stripe`                                              |                                                |
+| stripe_event_id | text null unique                                                     | idempotency for webhooks                       |
+| created_at      | timestamptz                                                          | ordering tiebreaker                            |
 
 Default categories (plus categories already used by the clinic): income — _Consultation, Procedure, Product sale,
 Other income_; expense — _Rent, Supplies, Utilities, Salaries, Taxes, Refund, Other expense_. Empty category is
@@ -187,7 +191,7 @@ reported as "Uncategorized".
 ### F4 Charges and payments
 
 - New charge: patient, description, amount, due date.
-- Record payment: creates an **income** entry (method card/cash/pix, date, amount, optional charge). Default amount =
+- Record payment: creates an **income** entry (method from the language's list, date, amount, optional charge). Default amount =
   remaining amount of the selected charge.
 - Record expense: description, category, amount, method, date.
 - Edit / delete entries (deleting a Stripe entry is allowed with a warning; it re-opens the charge).
@@ -277,7 +281,7 @@ One server function `getFinancialSummary(period: 'day' | 'month' | 'year', date)
 ## 6. Demo data and reset
 
 - `db/seed.ts` (deterministic, faker with fixed seed): demo clinic "Sunrise Clinic", ~40 fictitious patients,
-  14 months of entries (income from consultations/procedures/product sales by card/cash/pix; monthly rent,
+  14 months of entries (income from consultations/procedures/product sales by card/cash/check/ACH/Zelle-Venmo/HSA-FSA; monthly rent,
   utilities, salaries, supplies, taxes), ~12 open charges (some overdue), a few archived patients.
 - Dates are generated **relative to today**; `SEED_REFERENCE_DATE` freezes them for evals.
 - Vercel Cron calls `/api/cron/reset-demo` daily (protected by `CRON_SECRET`): deletes and recreates the demo clinic's

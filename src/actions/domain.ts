@@ -99,20 +99,22 @@ export async function cancelCharge(id: string): Promise<ActionResult> {
 // ---------------------------------------------------------------- cash entries
 export async function saveEntry(_: ActionResult, form: FormData): Promise<ActionResult> {
   const { clinicId } = await requireSession();
-  const { locale, showPix } = await localeContext();
+  const { locale, paymentMethods } = await localeContext();
   const method = str(form, "paymentMethod");
+  const id = str(form, "id");
+  // New entries only take this language's methods; an edit may keep a method recorded in the other language.
+  const offered: readonly string[] = paymentMethods;
   const parsed = entryInput.safeParse({
     type: str(form, "type"),
     date: str(form, "date"),
     description: str(form, "description"),
     category: str(form, "category"),
     amountCents: parseMoneyToCents(str(form, "amount"), locale) ?? -1,
-    paymentMethod: method === "pix" && !showPix ? "invalid" : method,
+    paymentMethod: id || offered.includes(method) ? method : "invalid",
     patientId: str(form, "patientId") || null,
     chargeId: str(form, "chargeId") || null,
   });
   if (!parsed.success) return fromZod(parsed.error);
-  const id = str(form, "id");
   try {
     if (id) await data.updateEntry(clinicId, id, parsed.data);
     else await data.createEntry(clinicId, parsed.data);

@@ -3,9 +3,9 @@
  * The Python assistant implements the same rules; the evals check both agree on the demo data.
  */
 import { type Period, periodRange } from "./dates";
+import { PAYMENT_METHODS, type PaymentMethod } from "./locale";
 
-export const PAYMENT_METHODS = ["card", "cash", "pix"] as const;
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export { PAYMENT_METHODS, type PaymentMethod };
 export type EntryType = "income" | "expense";
 
 export const DEFAULT_CATEGORIES: Record<EntryType, string[]> = {
@@ -42,7 +42,7 @@ export type FinancialSummary<E extends SummaryEntry = SummaryEntry> = {
   entries: E[]; // empty for the yearly report
 };
 
-const zeroMethods = (): Record<PaymentMethod, number> => ({ card: 0, cash: 0, pix: 0 });
+const zeroMethods = () => Object.fromEntries(PAYMENT_METHODS.map((m) => [m, 0])) as Record<PaymentMethod, number>;
 
 export function sortEntries<E extends SummaryEntry>(entries: E[]): E[] {
   return [...entries].sort(

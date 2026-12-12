@@ -18,7 +18,9 @@ import psycopg
 from .auth_token import Context
 
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-METHODS = ("card", "cash", "pix")
+# Postgres enum `payment_method` (src/lib/locale.ts PAYMENT_METHODS). card = credit/debit card,
+# ach = ACH or bank transfer, zelle_venmo = Zelle or Venmo, hsa_fsa = HSA/FSA card, pix = Brazilian Pix.
+METHODS = ("card", "cash", "pix", "check", "ach", "zelle_venmo", "hsa_fsa")
 
 
 class ToolError(Exception):
@@ -56,9 +58,11 @@ TOOL_DEFINITIONS: list[dict] = [
     {
         "name": "get_financial_summary",
         "description": (
-            "Totals of the clinic's cash book for one period: income, expense, net, totals by payment method "
-            "(card, cash, pix) and by category, plus breakdown rows (one per day with entries for a month, "
-            "always 12 rows for a year). Use for any 'how much did we receive/spend' question. "
+            "Totals of the clinic's transactions for one period: income, expense, net, totals by payment method "
+            "(card = credit/debit card, cash, check, ach = ACH/bank transfer, zelle_venmo = Zelle/Venmo, "
+            "hsa_fsa = HSA/FSA, pix = Brazilian Pix) and by category, plus breakdown rows "
+            "(one per day with entries for a month, always 12 rows for a year). "
+            "Use for any 'how much did we receive/spend' question. "
             "Amounts are integer cents."
         ),
         "strict": True,
@@ -72,8 +76,9 @@ TOOL_DEFINITIONS: list[dict] = [
     {
         "name": "list_entries",
         "description": (
-            "Lists cash-book entries between two dates (inclusive) with optional filters. Returns at most `limit` "
-            "entries ordered by date plus the count and total of ALL matching entries. Amounts in cents."
+            "Lists transactions (cash entries) between two dates (inclusive) with optional filters. "
+            "Returns at most `limit` entries ordered by date plus the count and total of ALL matching entries. "
+            "Amounts in cents."
         ),
         "strict": True,
         "input_schema": _schema(
@@ -81,7 +86,7 @@ TOOL_DEFINITIONS: list[dict] = [
                 "start": {"type": "string", "description": "YYYY-MM-DD"},
                 "end": {"type": "string", "description": "YYYY-MM-DD"},
                 "type": {"type": ["string", "null"], "enum": ["income", "expense", None]},
-                "payment_method": {"type": ["string", "null"], "enum": ["card", "cash", "pix", None]},
+                "payment_method": {"type": ["string", "null"], "enum": [*METHODS, None]},
                 "category": {"type": ["string", "null"], "description": "Exact category name, e.g. Rent."},
                 "patient_id": {"type": ["string", "null"]},
                 "limit": {"type": "integer", "description": "1 to 50"},
