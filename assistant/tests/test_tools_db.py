@@ -62,3 +62,19 @@ def test_readonly_role_cannot_write(conn):
 def test_readonly_role_cannot_read_auth_tables():
     with psycopg.connect(RO_URL) as c, pytest.raises(psycopg.errors.InsufficientPrivilege):
         c.execute('SELECT * FROM "account" LIMIT 1')
+
+
+def test_readonly_role_reads_chunks_and_document_titles_only():
+    """search_clinic_docs needs the chunks and the document titles; the whole document body stays out of reach."""
+    with psycopg.connect(RO_URL) as c:
+        c.execute("SELECT id, clinic_id, chunk_index, content, embedding_model FROM clinic_document_chunks LIMIT 1")
+        c.execute("SELECT id, clinic_id, title, locale FROM clinic_documents LIMIT 1")
+    with psycopg.connect(RO_URL) as c, pytest.raises(psycopg.errors.InsufficientPrivilege):
+        c.execute("SELECT body FROM clinic_documents LIMIT 1")
+    with psycopg.connect(RO_URL) as c, pytest.raises(psycopg.errors.InsufficientPrivilege):
+        c.execute("SELECT * FROM clinic_documents LIMIT 1")
+
+
+def test_readonly_role_cannot_write_documents(conn):
+    with pytest.raises(psycopg.Error):
+        conn.execute("DELETE FROM clinic_document_chunks")
