@@ -38,7 +38,8 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 - Python 3.12 FastAPI service in `assistant/` (served at `/api/py/*`, Vercel function `api/index.py`):
   Claude tool loop with structured JSON output, read-only Postgres role. Without `ANTHROPIC_API_KEY` the loop runs a
   scripted mock model (`assistant/mock_model.py`) over the same tools, labeled in the UI; `ASSISTANT_MOCK=false`
-  turns it off. The mock sends policy questions (`_POLICY`, unless `_LEDGER` says they ask about the books) to
+  turns it off. The mock sends policy questions (`_POLICY`, or yes/no `_RULE_QUESTION`s that are not about charges or
+  transactions, unless `_LEDGER` says they ask about the books) to
   `search_clinic_docs`, quotes and cites the top passage, and drops paragraphs that address the assistant
   (`_INSTRUCTION`); keep "How much did we receive with HSA" on the finance tools. A real key always disables the mock. Evals still need a real key: never point them at the mock.
 - Cost: every model loop caches a fixed system block plus each tool round (`assistant/caching.py`; per-request
@@ -67,7 +68,10 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   Python returns JSON; the Next.js server validates it and stores it in `ai_reports`. Sandboxes copy the template's
   reports, and the reseed deletes the templates' reports because their figures move with the reference date.
 - Settings holds the in-app language switch (the public landing, login and sign-up pages have their own), the
-  clinic name and the password change.
+  clinic name, the password change and the policy documents (`#policy-documents`; add and edit at
+  `/settings/documents/new` and `/settings/documents/[id]/edit`, actions `saveDocument` and `removeDocument` in
+  `src/actions/domain.ts`, input `documentInput`). Documents are editable in demo sandboxes. Sandbox ids contain
+  ":", so encode ids in links and decode route params. An embedding failure is `errors.embedding` and saves nothing.
 - English is en-US for US private practices (card, cash, check, ACH, Zelle / Venmo, HSA / FSA); Portuguese adds Pix
   and CPF. Each language has its own seeded demo clinic (`src/lib/demo.ts`).
 

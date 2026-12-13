@@ -59,7 +59,12 @@ _POLICY = re.compile(
     r"(polic|late fee|\bfees?\b|refund|cancell?ation|no.show|\baccept|payment plan|installment|price list|"
     r"\bprices?\b|\bcost\b|insurance|discount|multa|juros|reembols|cancelament|\baceit|parcel|tabela|"
     r"pre[çc]o|\bcust[ao]\b|pol[íi]tica|desconto|conv[êe]nio|reagend|"
-    r"receipt|recibo|statement|extrato|\boffer|oferec|front desk|recep[çc][ãa]o)"
+    r"receipt|recibo|statement|extrato|\boffer|oferec|front desk|recep[çc][ãa]o|deposit|dep[óo]sito|\bsinal\b)"
+)
+# Yes/no questions about how the clinic works ("Do packages need a deposit?") also go to the documents, unless they
+# are about charges or transactions ("Are there overdue charges?").
+_RULE_QUESTION = re.compile(
+    r"^(do|does|can|is|are|should|must|vocês|voces|vcs|pode|podem|posso|precis|tem|há|ha|existe)\b"
 )
 # ... unless they ask what happened in the books ("How much did patients pay with HSA cards this month?").
 _LEDGER = re.compile(
@@ -143,7 +148,8 @@ def plan(question: str, today: str) -> tuple[str, dict] | None:
     q = question.lower()
     if _WRITE.search(q.strip()):
         return None
-    if _POLICY.search(q) and not _LEDGER.search(q):
+    rule = _RULE_QUESTION.search(q.strip()) and not (_CHARGES.search(q) or _ENTRIES.search(q))
+    if (_POLICY.search(q) or rule) and not _LEDGER.search(q):
         return "search_clinic_docs", {"query": question.strip(), "limit": 4}
     if _CHARGES.search(q):
         return "list_pending_charges", {"overdue_only": bool(_OVERDUE.search(q))}

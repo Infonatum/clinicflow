@@ -297,7 +297,8 @@
     "demoReadOnly": "This is not available in the demo account.",
     "notFound": "Not found.",
     "generic": "Something went wrong. Please try again.",
-    "clinicName": "Use 2 to 120 characters."
+    "clinicName": "Use 2 to 120 characters.",
+    "embedding": "The document could not be indexed right now. Nothing was saved; try again in a moment."
   },
   "mockCheckout": {
     "banner": "Simulated checkout (demo). Stripe is not connected and no money moves.",
@@ -349,5 +350,24 @@
     "historyNote": "Reminders you approved or dismissed. Approved reminders were recorded as sent (simulated in this demo).",
     "statusSent": "Sent (simulated)",
     "statusDismissed": "Dismissed"
+  },
+  "documents": {
+    "title": "Policy documents",
+    "intro": "Ask AI answers questions about your clinic's rules (prices, payment terms, late fees, refunds, accepted payment methods) from these documents, and cites the passage it used.",
+    "add": "Add document",
+    "new": "New policy document",
+    "editTitle": "Edit policy document",
+    "docTitle": "Title",
+    "language": "Language",
+    "body": "Text",
+    "passages": "Passages",
+    "updated": "Updated",
+    "bodyHint": "Plain text. Separate topics with blank lines: each document is split into passages of about 200 words.",
+    "characters": "{count} / {max} characters",
+    "privacyHint": "Write only clinic policies. Do not include patient names, health information or any personal data.",
+    "saving": "Saving and indexing…",
+    "empty": "No policy documents yet. Add one so Ask AI can answer policy questions.",
+    "quotaReached": "This clinic has reached the limit of {max} documents. Delete one to add another.",
+    "retrievalHint": "Saving a document re-indexes it right away. In this demo the search matches words, not meaning (demo retrieval), so use the same words your patients would use."
   }
 }
