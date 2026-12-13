@@ -107,6 +107,9 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 
 - Never read, write or commit `.env`, `.env.local` or any real key. Only `.env.example` holds variable names.
   A hook blocks access to env files.
+- Configuration values live in Vercel's environment variables (production and preview) and the Neon integration,
+  never in a committed `.env` file. New variables get a default in code where possible, an empty entry in
+  `.env.example` and a row in the README table; tell the user which ones, if any, must be set in Vercel.
 - Only fictitious data. Never import or copy anything from the legacy system or any real patient.
 - Dependencies are pinned to exact versions (`.npmrc` has `save-exact`; Python uses `==`). Before adding or
   bumping one, check it is the latest stable release with no known advisories (`npm audit`, `pip-audit`)
