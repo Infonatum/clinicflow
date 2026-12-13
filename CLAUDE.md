@@ -95,7 +95,7 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 - Only fictitious data. Never import or copy anything from the legacy system or any real patient.
 - Dependencies are pinned to exact versions (`.npmrc` has `save-exact`; Python uses `==`). Before adding or
   bumping one, check it is the latest stable release with no known advisories (`npm audit`, `pip-audit`)
-  and record it in `docs/dependencies.md` (skill `bump-dependency`).
+  and record it in `docs/dependencies.md` (skill `bump-dependency`; `npm run deps:check` enforces it in CI).
 - Stripe stays in test mode; webhooks are verified and deduplicated by event id.
 - Pages get a nonce-based Content-Security-Policy from `src/proxy.ts` (tested in `tests/csp.test.ts`). No inline
   scripts or styles without the nonce, no third-party origins except
