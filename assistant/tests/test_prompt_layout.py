@@ -93,3 +93,11 @@ def test_result_adds_cache_usage_across_rounds():
         "cache_creation_input_tokens": 1800,
         "cache_read_input_tokens": 2100,
     }
+
+
+def test_search_tool_is_part_of_the_cached_prefix(monkeypatch):
+    """The tools come first in the cached prefix: the retrieval tool is defined once, the same for every request."""
+    en, pt = _capture(monkeypatch, EN), _capture(monkeypatch, PT)
+    names = [t["name"] for t in en["tools"]]
+    assert "search_clinic_docs" in names
+    assert json.dumps(en["tools"]) == json.dumps(pt["tools"])

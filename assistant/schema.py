@@ -28,6 +28,14 @@ class Table(BaseModel):
     rows: list[list[str]]
 
 
+class DocSource(BaseModel):
+    """A policy-document passage the answer relies on: a chunk returned by search_clinic_docs in this run."""
+
+    model_config = ConfigDict(extra="forbid")
+    title: str
+    chunk_id: str
+
+
 class Answer(BaseModel):
     model_config = ConfigDict(extra="forbid")
     answer: str
@@ -37,6 +45,8 @@ class Answer(BaseModel):
     period_end: str
     confidence: Literal["high", "medium", "low"]
     follow_ups: list[str]
+    # Checked by the server (agent.verify_sources): only chunks retrieved in this run survive, with their real title.
+    sources: list[DocSource] = Field(default_factory=list)
 
 
 class Report(BaseModel):
@@ -75,7 +85,7 @@ _FIGURES: dict = {
 ANSWER_SCHEMA: dict = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["answer", "figures", "table", "period_start", "period_end", "confidence", "follow_ups"],
+    "required": ["answer", "figures", "table", "period_start", "period_end", "confidence", "follow_ups", "sources"],
     "properties": {
         "answer": {"type": "string", "description": "Short answer in the user's language, 1-3 sentences."},
         "figures": _FIGURES,
@@ -92,6 +102,16 @@ ANSWER_SCHEMA: dict = {
         "period_end": {"type": "string", "description": "YYYY-MM-DD or empty"},
         "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
         "follow_ups": {"type": "array", "items": {"type": "string"}},
+        "sources": {
+            "type": "array",
+            "description": "Policy-document passages used (from search_clinic_docs). Empty when none were used.",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["title", "chunk_id"],
+                "properties": {"title": {"type": "string"}, "chunk_id": {"type": "string"}},
+            },
+        },
     },
 }
 

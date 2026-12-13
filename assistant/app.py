@@ -64,6 +64,7 @@ def ask(body: Question, x_assistant_token: str = Header(default="")) -> dict:
         "latency_ms": result.latency_ms,
         "model": result.model,
         "route": result.route or None,
+        "retrieval": result.retrieval or None,
         "mock": settings.mock,
     }
 

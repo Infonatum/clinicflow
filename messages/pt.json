@@ -225,7 +225,9 @@
     "launcher": "Pergunte à IA",
     "close": "Fechar",
     "mockNotice": "Resposta de demonstração: nenhum modelo de IA está conectado, então um assistente roteirizado usou as mesmas ferramentas de leitura nos seus dados.",
-    "signedOut": "Sua sessão terminou. Entre de novo."
+    "signedOut": "Sua sessão terminou. Entre de novo.",
+    "sources": "Fontes",
+    "demoRetrieval": "Busca de demonstração: os trechos foram encontrados por palavras em comum (nenhum modelo de embeddings conectado)."
   },
   "aiReport": {
     "tab": "Resumo IA",
