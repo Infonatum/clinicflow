@@ -284,6 +284,11 @@ answers with the scripted mock model. Without a Stripe key, payment links use th
 
 All names are in [`.env.example`](.env.example); values never go in the repository.
 
+> **Where values live:** in production, every value is set in Vercel (Project → Settings → Environment Variables),
+> and the database ones come from the Neon integration. No `.env` file is used there. `.env.example` is only the
+> list of names (the docs check requires every one in the table below), and `.env.local` is for local development
+> only and never committed. Variables marked "no" have defaults in code: set them in Vercel only to change one.
+
 | Variable                                     | Required     | Purpose                                                                 |
 | -------------------------------------------- | ------------ | ----------------------------------------------------------------------- |
 | `DATABASE_URL`                               | yes          | Postgres connection (pooled on Neon)                                    |
@@ -300,6 +305,8 @@ All names are in [`.env.example`](.env.example); values never go in the reposito
 | `ANTHROPIC_API_KEY`                          | no           | Claude API key for the assistant; unset = scripted mock model           |
 | `ASSISTANT_MOCK`                             | no           | `false` turns the mock model off when no Anthropic key is set           |
 | `ASSISTANT_MODEL`                            | no           | Defaults to `claude-opus-5-5`                                           |
+| `ASSISTANT_ROUTING`                          | no           | `off` sends every question to `ASSISTANT_MODEL`; default on             |
+| `ASSISTANT_MODEL_SIMPLE`                     | no           | Model for single-lookup questions; defaults to `claude-haiku-5-5`       |
 | `ASSISTANT_DAILY_CAP`                        | no           | Assistant questions per day across all clinics (default 300)            |
 | `ASSISTANT_TOKEN_SECRET`                     | yes          | Signs the short-lived token from Next.js to the assistant               |
 | `CRON_SECRET`                                | yes          | Bearer secret of the daily `reset-demo` and `monthly-reports` crons     |
@@ -313,7 +320,7 @@ All names are in [`.env.example`](.env.example); values never go in the reposito
    `DEMO_USER_PASSWORD`, `ASSISTANT_TOKEN_SECRET`, `CRON_SECRET`,
    `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`. Optional: `SIGNUP_ENABLED=true` with `TURNSTILE_SITE_KEY` and
    `TURNSTILE_SECRET_KEY` (real accounts; without it the site is demo-only), `ASSISTANT_DAILY_CAP`,
-   `ASSISTANT_MODEL`, `ANTHROPIC_API_KEY` (without it, Ask AI uses the scripted mock model), and `STRIPE_SECRET_KEY` (test key) with `STRIPE_WEBHOOK_SECRET`
+   `ASSISTANT_MODEL`, `ASSISTANT_ROUTING`, `ASSISTANT_MODEL_SIMPLE`, `ANTHROPIC_API_KEY` (without it, Ask AI uses the scripted mock model), and `STRIPE_SECRET_KEY` (test key) with `STRIPE_WEBHOOK_SECRET`
    (without them, payment links open the simulated checkout).
 4. `BETTER_AUTH_URL` is optional on Vercel: the app uses the system URL variables. Redeploy, then run the
    `reset-demo` cron once from Settings → Cron Jobs to create the template demo clinics, then `monthly-reports` to
