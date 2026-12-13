@@ -9,8 +9,10 @@ Claude Code. This file only points there so the two never drift apart: add or ch
 ## Quick start
 
 - Setup and environment variables: [`README.md`](README.md#run-locally) and [`.env.example`](.env.example).
-- Before you finish: `npm run verify` (Biome, tsc, Vitest, i18n check) and, for `assistant/` changes,
+- Before you finish: `npm run verify` (Biome, tsc, Vitest, i18n, dependency and docs checks) and, for `assistant/` changes,
   `.venv/bin/ruff check . && npm run test:py`.
+- Definition of done: update `README.md`, `CLAUDE.md` and this file in the same PR when the change affects them
+  (see [`CLAUDE.md`](CLAUDE.md#definition-of-done); `npm run docs:check` and the `Docs` CI check enforce it).
 - Never read or write `.env` files or real keys, and use only fictitious data.
 
 ## Claude Code specifics

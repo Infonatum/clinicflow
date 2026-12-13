@@ -324,7 +324,7 @@ All names are in [`.env.example`](.env.example); values never go in the reposito
 ## Tests, CI and evals
 
 ```bash
-npm run verify     # Biome, tsc, Vitest, i18n check
+npm run verify     # Biome, tsc, Vitest, i18n, dependency and docs checks
 npm run test:py    # assistant unit tests and read-only role tests
 npm run evals      # assistant evals: needs ANTHROPIC_API_KEY and DATABASE_URL_READONLY
 ```
@@ -343,6 +343,12 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs three jobs on e
 - `web`: Biome, tsc, i18n check, migrations, Vitest against Postgres 18, and `next build`.
 - `assistant`: Ruff, then migrations, seed and pytest against Postgres with the read-only role.
 - `security`: `npm audit`, `pip-audit`, bandit and a gitleaks scan of the whole git history.
+
+A separate `Docs` workflow ([`docs.yml`](.github/workflows/docs.yml), `npm run docs:check`) enforces the
+definition of done: a pull request that changes code, schema, scripts, dependencies, env vars, CI or the Claude Code
+harness must also update `README.md`, `CLAUDE.md` or `AGENTS.md`, or say `Docs: not needed - <reason>` in its
+description. It also checks that every `.env.example` variable is in the table above and every skill and subagent
+is listed in `CLAUDE.md` and `AGENTS.md`.
 
 Actions are pinned by commit SHA and the workflow token is read-only. Dependabot keeps dependencies current.
 

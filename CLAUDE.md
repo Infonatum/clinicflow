@@ -117,7 +117,21 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   Turnstile's frame (`https://challenges.cloudflare.com`), allowed only on `/signup` when the captcha is on; other security headers are in `next.config.ts`.
 - CI (`.github/workflows/ci.yml`) has three jobs that must pass: `web`, `assistant` and `security`
   (`npm audit --audit-level=low`, `pip-audit`, bandit, gitleaks over the full history, allowlist in
-  `.gitleaks.toml`). Evals run in a separate manual workflow.
+  `.gitleaks.toml`). The `Docs` workflow must pass too (see Definition of done). Evals run in a separate
+  manual workflow.
+
+## Definition of done
+
+- A change is done only when the docs describe it. Any PR that changes what `README.md`, `CLAUDE.md` or
+  `AGENTS.md` say (features, routes, commands, env vars, stack, conventions, CI, skills or agents) updates them in
+  the same PR. `AGENTS.md` only points here, so new rules go in `CLAUDE.md`; it also lists the skills and agents.
+- New env vars go in `.env.example` and the README table; new skills and agents are named in `CLAUDE.md` and
+  `AGENTS.md`.
+- The `Docs` workflow (`.github/workflows/docs.yml`, `scripts/check-docs.ts`, `npm run docs:check`) enforces this:
+  a PR that touches `src/`, `assistant/`, `api/`, `db/`, `mcp/`, `scripts/`, `.claude/`, workflows, `package.json`,
+  `requirements*.in`, `.env.example`, `.mcp.json`, `vercel.json` or `next.config.ts` must also change one of the
+  three docs, or carry the line `Docs: not needed - <reason>` in its description (template in
+  `.github/pull_request_template.md`).
 
 ## Claude Code harness in this repo
 
