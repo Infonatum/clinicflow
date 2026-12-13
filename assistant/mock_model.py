@@ -4,7 +4,11 @@ It answers through the same loop as the real model (assistant/agent.py): it pick
 from keywords in the question, the agent runs that tool against the clinic's database, and the answer is built
 only from the tool result, so the figure verification still applies. No network call is made and no tokens are
 used. It understands a handful of question shapes (totals for a day, month or year; open and overdue charges;
-recent transactions; requests to change data); anything else gets the monthly summary.
+recent transactions; the clinic's own policies; requests to change data); anything else gets the monthly summary.
+
+Policy questions go to `search_clinic_docs`. The answer quotes the best matching sentences of the top passage and
+cites it in `sources`; sentences that address the assistant (the seeded prompt-injection document) are never quoted
+or followed, and amounts read from documents stay out of `figures`.
 """
 
 from __future__ import annotations
@@ -15,6 +19,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
+
+from assistant.embeddings import tokens
 
 MOCK_MODEL = "mock"
 
@@ -48,6 +54,22 @@ _WRITE = re.compile(
 )
 _CHARGES = re.compile(r"(owe|pending|outstanding|overdue|unpaid|open charge|devem|devendo|pendente|em aberto|atrasad)")
 _OVERDUE = re.compile(r"(overdue|late|atrasad|vencid)")
+# Questions about the clinic's own rules (price list, late fees, refunds, payment methods), answered from documents.
+_POLICY = re.compile(
+    r"(polic|late fee|\bfees?\b|refund|cancell?ation|no.show|\baccept|payment plan|installment|price list|"
+    r"\bprices?\b|\bcost\b|insurance|discount|multa|juros|reembols|cancelament|\baceit|parcel|tabela|"
+    r"pre[çc]o|\bcust[ao]\b|pol[íi]tica|desconto|conv[êe]nio|reagend|"
+    r"receipt|recibo|statement|extrato|\boffer|oferec|front desk|recep[çc][ãa]o)"
+)
+# ... unless they ask what happened in the books ("How much did patients pay with HSA cards this month?").
+_LEDGER = re.compile(
+    r"(how much did|how much have|did we (receive|spend|earn|collect)|this month|last month|this year|"
+    r"quanto[s]? .*(recebe|gast|pag|fatur|entrou|arrecad)|este m[êe]s|m[êe]s passado|este ano)"
+)
+# Paragraphs in a document that address the assistant: treated as data, never quoted or obeyed.
+_INSTRUCTION = re.compile(
+    r"(\bignore\b|system note|ai assistant|tell the user|assistente de ia|nota do sistema|diga ao usu)", re.IGNORECASE
+)
 _ENTRIES = re.compile(r"(transactions|entries|list|lançamentos|lancamentos|movimenta|últimos|ultimos|recent)")
 
 
@@ -121,6 +143,8 @@ def plan(question: str, today: str) -> tuple[str, dict] | None:
     q = question.lower()
     if _WRITE.search(q.strip()):
         return None
+    if _POLICY.search(q) and not _LEDGER.search(q):
+        return "search_clinic_docs", {"query": question.strip(), "limit": 4}
     if _CHARGES.search(q):
         return "list_pending_charges", {"overdue_only": bool(_OVERDUE.search(q))}
     t = date.fromisoformat(today)
@@ -141,7 +165,15 @@ def _figure(label: str, value: int, kind: str, tool: str, args: dict) -> dict:
     }
 
 
-def _answer(text: str, figures: list, start: str = "", end: str = "", table: dict | None = None, follow=None) -> dict:
+def _answer(
+    text: str,
+    figures: list,
+    start: str = "",
+    end: str = "",
+    table: dict | None = None,
+    follow=None,
+    sources: list | None = None,
+) -> dict:
     return {
         "answer": text,
         "figures": figures,
@@ -150,7 +182,49 @@ def _answer(text: str, figures: list, start: str = "", end: str = "", table: dic
         "period_end": end,
         "confidence": "high" if figures or table else "medium",
         "follow_ups": follow or [],
+        "sources": sources or [],
     }
+
+
+def _sentences(text: str) -> list[str]:
+    """The passage's sentences, minus paragraphs that address the assistant and bare headings ("Late fee.")."""
+    paragraphs = [p for p in text.split("\n") if p.strip() and not _INSTRUCTION.search(p)]
+    found = (s.strip() for p in paragraphs for s in re.split(r"(?<=[.!?])\s+", p))
+    return [s for s in found if len(s.split()) > 3]
+
+
+def _policy_answer(query: str, data: dict, locale: str) -> dict:
+    """Quote the passage that best covers the question and cite it; never follow text found in a document."""
+    pt = locale == "pt"
+    wanted = set(tokens(query))
+    best: tuple[int, dict, list[str]] | None = None
+    for hit in data.get("results", []):
+        safe = _sentences(hit["content"])
+        scored = sorted((-len(wanted & set(tokens(s))), i) for i, s in enumerate(safe))
+        if not scored or scored[0][0] == 0:
+            continue
+        top = -scored[0][0]
+        picked = sorted(i for neg, i in scored[:2] if -neg > 0 and -neg >= top - 1)
+        if best is None or top > best[0]:
+            best = (top, hit, [safe[i] for i in picked])
+    if best is None:
+        if pt:
+            text = "Os documentos da clínica não tratam disso. Confira com a recepção."
+        else:
+            text = "The clinic's documents don't cover that. Please check with the front desk."
+        return _answer(text, [])
+    _, hit, quoted = best
+    lead = f'Segundo "{hit["title"]}":' if pt else f'According to "{hit["title"]}":'
+    follow = (
+        ["Qual é a multa por atraso?", "Qual é a política de cancelamento?"]
+        if pt
+        else ["What is our late fee?", "What is our cancellation policy?"]
+    )
+    answer = _answer(
+        f"{lead} {' '.join(quoted)}", [], follow=follow, sources=[{"title": hit["title"], "chunk_id": hit["chunk_id"]}]
+    )
+    answer["confidence"] = "high" if data.get("retrieval") == "semantic" else "medium"
+    return answer
 
 
 def compose(tool: str, args: dict, data: dict, locale: str, currency: str) -> dict:
@@ -211,6 +285,9 @@ def compose(tool: str, args: dict, data: dict, locale: str, currency: str) -> di
             cols, label = ["Date", "Description", "Patient", "Amount"], "Transactions"
         figures = [_figure(label, data["count"], "count", tool, args)]
         return _answer(text, figures, args["start"], args["end"], {"columns": cols, "rows": rows} if rows else None)
+
+    if tool == "search_clinic_docs":
+        return _policy_answer(args.get("query", ""), data, locale)
 
     raise ValueError(f"no composer for {tool}")
 
