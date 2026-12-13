@@ -53,7 +53,8 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 
 - Code, comments, commits and docs in English. UI text lives in `messages/en.json` and `messages/pt.json`;
   both must have the same keys (`npm run i18n:check`), and every key used in `src` must exist in both
-  (`tests/i18n-messages.test.ts`). Never hardcode UI strings, including form validation messages.
+  (`tests/i18n-messages.test.ts`). Never hardcode UI strings, including form validation messages (skill
+  `add-translation`).
 - Money is integer cents everywhere. Currency, time zone, Pix, tax id (CPF) and phone format come from
   `src/lib/locale.ts`: English = USD, UTC, no Pix, no CPF; Portuguese = BRL, America/Sao_Paulo, Pix, CPF.
 - Every data access goes through `src/server/data.ts` and takes `clinicId` from the session
@@ -65,7 +66,7 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   (`src/lib/validation.ts`).
 - The assistant never writes. Its tools are in `assistant/tools.py`, always filtered by the `clinic_id`
   from the signed token; the model never sees or chooses the clinic. Figures in answers must come from
-  tool outputs (`agent.py` verifies them).
+  tool outputs (`agent.py` verifies them). New tools follow the `add-assistant-tool` skill, new evals `add-eval-case`.
 - No appointments or clinical data: this app models only the financial and administrative side.
 
 ## Demo sandbox
@@ -94,7 +95,7 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 - Only fictitious data. Never import or copy anything from the legacy system or any real patient.
 - Dependencies are pinned to exact versions (`.npmrc` has `save-exact`; Python uses `==`). Before adding or
   bumping one, check it is the latest stable release with no known advisories (`npm audit`, `pip-audit`)
-  and record it in `docs/dependencies.md`.
+  and record it in `docs/dependencies.md` (skill `bump-dependency`).
 - Stripe stays in test mode; webhooks are verified and deduplicated by event id.
 - Pages get a nonce-based Content-Security-Policy from `src/proxy.ts` (tested in `tests/csp.test.ts`). No inline
   scripts or styles without the nonce, no third-party origins except
@@ -110,5 +111,7 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 - Hooks (`.claude/settings.json`, scripts in `.claude/hooks/`): fast checks before `git commit`, a migration
   reminder after editing the schema, and a block on env files.
 - Subagent `migration-reviewer`: review every new migration before committing it.
-- Skill `seed-data`: how to change the demo seed without breaking the evals.
+- Skills (`.claude/skills/`): `seed-data` (change the demo seed without breaking the evals), `add-assistant-tool`
+  (new read-only assistant tool), `add-eval-case` (eval case with a DB-computed expectation), `add-translation`
+  (en/pt UI text) and `bump-dependency` (the pinning and audit rule above).
 - `next dev` may append a Next.js block to `AGENTS.md`; do not commit it (`AGENTS.md` only points here).
