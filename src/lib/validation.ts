@@ -175,3 +175,15 @@ export function passwordProblem(password: string, email = ""): string | null {
   if (local.length >= 3 && lower.includes(local)) return "errors.passwordEmail";
   return null;
 }
+
+/** A payment reminder as edited or approved by a person (collection agent). */
+export const REMINDER_MAX = 1000;
+export const reminderInput = z.object({
+  id: z.string().min(1).max(200),
+  message: z
+    .string()
+    .trim()
+    .min(1, "errors.required")
+    .max(REMINDER_MAX, "errors.tooLong")
+    .transform((m) => m.replace(/\r\n/g, "\n")),
+});

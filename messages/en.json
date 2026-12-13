@@ -321,5 +321,31 @@
     "number": "Enter a number.",
     "date": "Enter a complete, valid date.",
     "badInput": "Enter a valid value."
+  },
+  "collections": {
+    "open": "Draft reminders with AI",
+    "title": "Payment Reminders",
+    "subtitle": "{count, plural, one {# patient with overdue charges, {total} in total.} other {# patients with overdue charges, {total} in total.}}",
+    "subtitleNone": "No patients with overdue charges.",
+    "howItWorks": "The AI collection agent reads this clinic's overdue charges (read-only) and drafts one reminder per patient, with amounts taken from your records. You review each draft: edit it, approve it, or dismiss it. Nothing is sent without your approval. In this demo, approving only records the reminder as sent; no email or text message leaves the app.",
+    "suggest": "Suggest reminders",
+    "drafting": "Drafting reminders…",
+    "saved": "{count, plural, one {# draft ready for review.} other {# drafts ready for review.}}",
+    "skipped": "{count, plural, one {# patient was reminded in the last 7 days and was skipped.} other {# patients were reminded in the last 7 days and were skipped.}}",
+    "noneOverdue": "No overdue charges right now.",
+    "noDrafts": "No drafts to review. Click “Suggest reminders” to draft one for each patient with overdue charges.",
+    "drafts": "Drafts to review",
+    "overdueLine": "{amount} overdue · {count, plural, one {# charge} other {# charges}} · oldest due {date}",
+    "aiDraft": "AI draft",
+    "mockDraft": "Demo draft (no AI model connected)",
+    "edited": "Edited",
+    "message": "Reminder message",
+    "saveEdit": "Save edit",
+    "dismiss": "Dismiss",
+    "approveSend": "Approve and send",
+    "history": "Decisions",
+    "historyNote": "Reminders you approved or dismissed. Approved reminders were recorded as sent (simulated in this demo).",
+    "statusSent": "Sent (simulated)",
+    "statusDismissed": "Dismissed"
   }
 }

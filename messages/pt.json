@@ -321,5 +321,31 @@
     "number": "Informe um número.",
     "date": "Informe uma data completa e válida.",
     "badInput": "Informe um valor válido."
+  },
+  "collections": {
+    "open": "Rascunhar cobranças com IA",
+    "title": "Lembretes de Cobrança",
+    "subtitle": "{count, plural, one {# paciente com cobranças vencidas, {total} no total.} other {# pacientes com cobranças vencidas, {total} no total.}}",
+    "subtitleNone": "Nenhum paciente com cobranças vencidas.",
+    "howItWorks": "O agente de cobrança com IA lê as cobranças vencidas desta clínica (somente leitura) e redige um lembrete por paciente, com valores tirados dos seus registros. Você revisa cada rascunho: edita, aprova ou descarta. Nada é enviado sem a sua aprovação. Neste demo, aprovar apenas registra o lembrete como enviado; nenhum email ou mensagem sai do app.",
+    "suggest": "Sugerir cobranças",
+    "drafting": "Redigindo lembretes…",
+    "saved": "{count, plural, one {# rascunho pronto para revisar.} other {# rascunhos prontos para revisar.}}",
+    "skipped": "{count, plural, one {# paciente recebeu lembrete nos últimos 7 dias e foi ignorado.} other {# pacientes receberam lembrete nos últimos 7 dias e foram ignorados.}}",
+    "noneOverdue": "Nenhuma cobrança vencida no momento.",
+    "noDrafts": "Nenhum rascunho para revisar. Clique em “Sugerir cobranças” para redigir um para cada paciente com cobranças vencidas.",
+    "drafts": "Rascunhos para revisar",
+    "overdueLine": "{amount} vencido · {count, plural, one {# cobrança} other {# cobranças}} · vencimento mais antigo em {date}",
+    "aiDraft": "Rascunho da IA",
+    "mockDraft": "Rascunho de demonstração (sem modelo de IA conectado)",
+    "edited": "Editado",
+    "message": "Mensagem do lembrete",
+    "saveEdit": "Salvar edição",
+    "dismiss": "Descartar",
+    "approveSend": "Aprovar e enviar",
+    "history": "Decisões",
+    "historyNote": "Lembretes que você aprovou ou descartou. Os aprovados foram registrados como enviados (simulado neste demo).",
+    "statusSent": "Enviado (simulado)",
+    "statusDismissed": "Descartado"
   }
 }

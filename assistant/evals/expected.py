@@ -74,6 +74,14 @@ def compute(conn: psycopg.Connection) -> dict:
     owing = max(charges, key=lambda c: c["remaining"])
     e["owing_patient"] = owing["name"]
     e["owing_patient_balance"] = int(sum(c["remaining"] for c in charges if c["name"] == owing["name"]))
+
+    # Collection agent: patients with overdue charges and what each owes on them (remaining > 0).
+    overdue: dict[str, int] = {}
+    for c in charges:
+        if c["due"] < TODAY and c["remaining"] > 0:
+            overdue[c["name"]] = overdue.get(c["name"], 0) + int(c["remaining"])
+    e["overdue_patients"] = sorted(overdue)
+    e["overdue_by_patient"] = overdue
     return e
 
 

@@ -33,6 +33,7 @@ describe.skipIf(!enabled)("tenant isolation and charge rules", () => {
 
   afterAll(async () => {
     for (const id of [a, b]) {
+      await db.delete(schema.collectionReminders).where(eq(schema.collectionReminders.clinicId, id));
       await db.delete(schema.cashEntries).where(eq(schema.cashEntries.clinicId, id));
       await db.delete(schema.charges).where(eq(schema.charges.clinicId, id));
       await db.delete(schema.patients).where(eq(schema.patients.clinicId, id));
@@ -191,5 +192,34 @@ describe.skipIf(!enabled)("tenant isolation and charge rules", () => {
     // A still sees its own rows, unchanged.
     expect((await data.getCharge(a, chargeId)).status).toBe("open");
     expect((await data.listEntries(a, { start: "2026-02-02", end: "2026-02-02" }))[0]?.entry.description).toBe("Rent");
+  });
+
+  it("clinic B cannot draft for, list, edit, send or dismiss clinic A's reminders", async () => {
+    await data.createCharge(a, {
+      patientId: patientA,
+      description: "Overdue",
+      amountCents: 7000,
+      dueDate: "2026-03-01",
+    });
+    const today = "2026-04-01";
+    const overdue = (await data.overdueByPatient(a, today)).get(patientA);
+    if (!overdue) throw new Error("expected an overdue charge");
+    const draft = { patientId: patientA, ...overdue, message: "Hi Alice, $70.00 is overdue." };
+    const meta = { model: "mock", mock: true };
+
+    // B cannot store a draft for A's patient, even with A's exact figures.
+    expect(await data.saveReminderDrafts(b, "", today, [draft], meta)).toMatchObject({ saved: 0, rejected: 1 });
+    expect((await data.listReminders(b)).drafts).toHaveLength(0);
+
+    expect(await data.saveReminderDrafts(a, "", today, [draft], meta)).toMatchObject({ saved: 1 });
+    const id = (await data.listReminders(a)).drafts[0]?.id ?? "";
+    await expect(data.editReminder(b, id, "Hacked")).rejects.toBeInstanceOf(data.NotFoundError);
+    await expect(data.decideReminder(b, "", id, "sent", "Hacked")).rejects.toBeInstanceOf(data.NotFoundError);
+    await expect(data.decideReminder(b, "", id, "dismissed")).rejects.toBeInstanceOf(data.NotFoundError);
+    expect((await data.listReminders(b)).history).toHaveLength(0);
+
+    const mine = (await data.listReminders(a)).drafts[0];
+    expect(mine?.message).toBe(draft.message);
+    expect(mine?.status).toBe("draft");
   });
 });

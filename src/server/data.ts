@@ -11,17 +11,17 @@ import type { Locale } from "@/lib/locale";
  * Data-access layer. Every function takes the clinicId from the server-side session
  * and filters by it: callers never pass a clinic id that came from the client.
  */
-const { patients, charges, cashEntries, clinics, aiReports } = schema;
+const { patients, charges, cashEntries, clinics, aiReports, collectionReminders } = schema;
 
 export class NotFoundError extends Error {}
 /**
  * Per-clinic row caps. They keep one account (or a script) from filling the shared database;
  * the demo data uses about 40 patients, 16 charges and 2,700 entries.
  */
-export const QUOTAS = { patients: 500, charges: 2_000, entries: 6_000, aiReports: 240 } as const;
+export const QUOTAS = { patients: 500, charges: 2_000, entries: 6_000, aiReports: 240, reminders: 2_000 } as const;
 
 async function checkQuota(
-  table: typeof patients | typeof charges | typeof cashEntries | typeof aiReports,
+  table: typeof patients | typeof charges | typeof cashEntries | typeof aiReports | typeof collectionReminders,
   clinicId: string,
   max: number,
 ) {
@@ -128,7 +128,11 @@ export async function deletePatient(clinicId: string, patientId: string) {
     .select({ n: sql<number>`count(*)::int` })
     .from(cashEntries)
     .where(eq(cashEntries.patientId, patientId));
-  if ((c?.n ?? 0) > 0 || (e?.n ?? 0) > 0) throw new RuleError("errors.patientHasHistory");
+  const [r] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(collectionReminders)
+    .where(eq(collectionReminders.patientId, patientId));
+  if ((c?.n ?? 0) > 0 || (e?.n ?? 0) > 0 || (r?.n ?? 0) > 0) throw new RuleError("errors.patientHasHistory");
   await db.delete(patients).where(and(eq(patients.clinicId, clinicId), eq(patients.id, patientId)));
 }
 
@@ -345,6 +349,151 @@ export async function financialSummary(clinicId: string, period: Period, ref: st
     ref,
     rows.map((r) => ({ ...r.entry, patientName: r.patientName })),
   );
+}
+
+// ---------------------------------------------------------------- collection reminders (AI drafts, human decides)
+/** A patient who was sent a reminder this recently gets no new draft. */
+export const REMINDER_COOLDOWN_DAYS = 7;
+
+export type ReminderDraftInput = {
+  patientId: string;
+  overdueCents: number;
+  chargeCount: number;
+  oldestDueDate: string;
+  message: string;
+};
+
+/** Overdue open charges grouped by patient: what a reminder may claim, computed here and not by the agent. */
+export async function overdueByPatient(clinicId: string, today: string) {
+  const out = new Map<string, { overdueCents: number; chargeCount: number; oldestDueDate: string }>();
+  for (const c of await listCharges(clinicId, { status: "open" })) {
+    if (c.dueDate >= today || c.remainingCents <= 0) continue;
+    const p = out.get(c.patientId) ?? { overdueCents: 0, chargeCount: 0, oldestDueDate: c.dueDate };
+    p.overdueCents += c.remainingCents;
+    p.chargeCount += 1;
+    if (c.dueDate < p.oldestDueDate) p.oldestDueDate = c.dueDate;
+    out.set(c.patientId, p);
+  }
+  return out;
+}
+
+export async function listReminders(clinicId: string) {
+  const rows = await db
+    .select({ reminder: collectionReminders, patientName: patients.fullName })
+    .from(collectionReminders)
+    .innerJoin(patients, eq(patients.id, collectionReminders.patientId))
+    .where(eq(collectionReminders.clinicId, clinicId))
+    .orderBy(desc(collectionReminders.createdAt), desc(collectionReminders.overdueCents))
+    .limit(200);
+  const all = rows.map(({ reminder, patientName }) => ({ ...reminder, patientName }));
+  return {
+    drafts: all.filter((r) => r.status === "draft").sort((a, b) => b.overdueCents - a.overdueCents),
+    history: all
+      .filter((r) => r.status !== "draft")
+      .sort((a, b) => (b.decidedAt?.getTime() ?? 0) - (a.decidedAt?.getTime() ?? 0))
+      .slice(0, 30),
+  };
+}
+
+/**
+ * Replaces the clinic's open drafts with a new run of the collection agent. A draft is kept only when its
+ * patient belongs to this clinic and its figures match the overdue charges right now (the agent read them
+ * through the read-only role a moment ago), and the patient was not sent a reminder in the cooldown window.
+ */
+export async function saveReminderDrafts(
+  clinicId: string,
+  userId: string,
+  today: string,
+  drafts: ReminderDraftInput[],
+  meta: { model: string; mock: boolean },
+  now = new Date(),
+) {
+  const overdue = await overdueByPatient(clinicId, today);
+  const since = new Date(now.getTime() - REMINDER_COOLDOWN_DAYS * 86_400_000);
+  const recent = await db
+    .selectDistinct({ patientId: collectionReminders.patientId })
+    .from(collectionReminders)
+    .where(
+      and(
+        eq(collectionReminders.clinicId, clinicId),
+        eq(collectionReminders.status, "sent"),
+        gte(collectionReminders.decidedAt, since),
+      ),
+    );
+  const recentIds = new Set(recent.map((r) => r.patientId));
+  const seen = new Set<string>();
+  const keep: ReminderDraftInput[] = [];
+  let rejected = 0;
+  let skippedRecent = 0;
+  for (const d of drafts) {
+    const o = overdue.get(d.patientId);
+    const matches =
+      o && o.overdueCents === d.overdueCents && o.chargeCount === d.chargeCount && o.oldestDueDate === d.oldestDueDate;
+    if (!matches || seen.has(d.patientId)) rejected++;
+    else if (recentIds.has(d.patientId)) skippedRecent++;
+    else {
+      seen.add(d.patientId);
+      keep.push(d);
+    }
+  }
+  if (keep.length) await checkQuota(collectionReminders, clinicId, QUOTAS.reminders);
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(collectionReminders)
+      .where(and(eq(collectionReminders.clinicId, clinicId), eq(collectionReminders.status, "draft")));
+    if (keep.length)
+      await tx.insert(collectionReminders).values(
+        keep.map((d) => ({
+          ...d,
+          clinicId,
+          draftMessage: d.message,
+          model: meta.model.slice(0, 80),
+          mock: meta.mock,
+          createdBy: userId || null,
+        })),
+      );
+  });
+  return { saved: keep.length, rejected, skippedRecent };
+}
+
+export async function editReminder(clinicId: string, reminderId: string, message: string) {
+  const res = await db
+    .update(collectionReminders)
+    .set({ message })
+    .where(
+      and(
+        eq(collectionReminders.clinicId, clinicId),
+        eq(collectionReminders.id, reminderId),
+        eq(collectionReminders.status, "draft"),
+      ),
+    )
+    .returning({ id: collectionReminders.id });
+  if (!res.length) throw new NotFoundError("reminder");
+}
+
+/**
+ * The person's decision on a draft. "sent" records the approval and the final text; this app has no
+ * email or messaging provider, so nothing leaves it. Only drafts can be decided, once.
+ */
+export async function decideReminder(
+  clinicId: string,
+  userId: string,
+  reminderId: string,
+  decision: "sent" | "dismissed",
+  message?: string,
+) {
+  const res = await db
+    .update(collectionReminders)
+    .set({ status: decision, decidedBy: userId || null, decidedAt: new Date(), ...(message ? { message } : {}) })
+    .where(
+      and(
+        eq(collectionReminders.clinicId, clinicId),
+        eq(collectionReminders.id, reminderId),
+        eq(collectionReminders.status, "draft"),
+      ),
+    )
+    .returning({ id: collectionReminders.id });
+  if (!res.length) throw new NotFoundError("reminder");
 }
 
 // ---------------------------------------------------------------- Stripe
