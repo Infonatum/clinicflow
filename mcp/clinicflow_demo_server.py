@@ -1,8 +1,8 @@
 """ClinicFlow demo MCP server (stdio), for Claude Code sessions working on this repo.
 
 Tools:
-- demo_financial_summary / demo_pending_charges / demo_list_entries: the assistant's own read-only
-  tools, pinned to the fictitious demo clinic (no arbitrary SQL, no other clinics).
+- demo_financial_summary / demo_pending_charges / demo_list_entries / demo_search_clinic_docs: the assistant's own
+  read-only tools, pinned to the fictitious demo clinic (no arbitrary SQL, no other clinics).
 - run_assistant_tests: fast unit tests of the assistant (no LLM calls).
 - run_evals: the full LLM eval suite (re-seeds the demo with a frozen date and calls the Claude API: costs tokens).
 
@@ -24,7 +24,12 @@ from mcp.server.mcpserver import MCPServer  # noqa: E402
 
 from assistant.auth_token import Context  # noqa: E402
 from assistant.db import connect  # noqa: E402
-from assistant.tools import get_financial_summary, list_entries, list_pending_charges  # noqa: E402
+from assistant.tools import (  # noqa: E402
+    get_financial_summary,
+    list_entries,
+    list_pending_charges,
+    search_clinic_docs,
+)
 
 DEMO_CLINIC_ID = "00000000-0000-4000-8000-000000000001"
 server = MCPServer(
@@ -60,6 +65,12 @@ def demo_pending_charges(overdue_only: bool = False) -> dict:
 def demo_list_entries(start: str, end: str, type: str | None = None, limit: int = 20) -> dict:
     with connect(_url()) as conn:
         return list_entries(conn, _ctx(), start, end, type, None, None, None, limit)
+
+
+@server.tool(description="Searches the demo clinic's policy documents; returns passages with title and chunk_id.")
+def demo_search_clinic_docs(query: str, limit: int = 4) -> dict:
+    with connect(_url()) as conn:
+        return search_clinic_docs(conn, _ctx(), query, limit)
 
 
 def _run(cmd: list[str], timeout: int) -> str:
