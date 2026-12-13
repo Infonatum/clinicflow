@@ -17,6 +17,8 @@ import {
   vector,
 } from "drizzle-orm/pg-core";
 import { PAYMENT_METHODS } from "../lib/locale";
+// Dimensions of every stored embedding: Voyage's voyage-4 default, and the mock embedding uses the same size.
+import { EMBEDDING_DIMENSIONS } from "../lib/mock-embedding";
 
 const id = () =>
   text("id")
@@ -335,9 +337,6 @@ export const clinicDocuments = pgTable(
 
 // The `vector` type comes from the pgvector extension, created by the hand-written migration 0007_pgvector.sql
 // (drizzle-kit does not generate CREATE EXTENSION). Keep that file if migrations are ever regenerated or squashed.
-
-/** Dimensions of every stored embedding: Voyage's voyage-4 default, and the mock embedding uses the same size. */
-export const EMBEDDING_DIMENSIONS = 1024;
 
 // Retrieval units: a few hundred tokens of one document, with its embedding. Rebuilt whenever the document is saved.
 // `embedding_model` records which model produced the vector: a query is only compared with chunks embedded by the

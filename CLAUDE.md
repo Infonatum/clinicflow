@@ -13,6 +13,10 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   (`clinic_documents`) are split into embedded chunks (`clinic_document_chunks`, `vector(1024)` plus the
   `embedding_model` that produced it); a chunk's composite foreign key keeps it in its document's clinic. The assistant's read-only role reads the
   chunks and only `id, clinic_id, title, locale` of the documents (column grant in `scripts/migrate.ts`), never `body`.
+- Embeddings (`assistant/embeddings.py` for questions, `src/server/embeddings.ts` for documents): `EMBEDDING_PROVIDER`
+  is `voyage` (REST, `VOYAGE_MODEL` default `voyage-4`, no SDK) only with `VOYAGE_API_KEY`; otherwise a deterministic
+  hashed bag of words (`mock-hash-v1`, `src/lib/mock-embedding.ts`), the demo's real path, labeled demo retrieval. The
+  Python and TypeScript mocks must stay identical: `tests/fixtures/mock-embeddings.json` pins both.
 - Better Auth 1.7.30, email and password only, no plugins except `nextCookies`. Real sign-up and log-in are on only
   with `SIGNUP_ENABLED=true` (`src/lib/signup.ts`). Otherwise (the default) the deployment is demo-only: the login and
   sign-up forms submit nothing and open a notice with "Enter the demo", the server actions refuse, and
