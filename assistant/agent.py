@@ -45,9 +45,30 @@ CONTEXT_PROMPT = "Context: answer in {language}. Currency: {currency}. Today is 
 MAX_ROUNDS = 8
 
 
+# Prompt caching. The API stores the processed prompt up to a cache_control breakpoint and reuses it when a later
+# request starts with the very same bytes. Two breakpoints (of the 4 allowed):
+# 1. The end of the fixed system block: tools + fixed instructions, the same for every clinic, day and language.
+# 2. Automatic (top-level cache_control): the last block of each request, so every round of the tool loop reads the
+#    rounds before it from the cache instead of paying for them again.
+# A prefix shorter than the model's minimum (512 tokens on Claude Opus 5.5 and Claude Haiku 5.5) is not cached; ours
+# is well above it. The default 5-minute TTL fits: rounds of one question are seconds apart, and each read renews it.
+CACHE = {"type": "ephemeral"}
+
+
 def system_blocks(stable: str, context: str) -> list[dict[str, Any]]:
-    """The system prompt as two text blocks: the fixed instructions first, then the per-request context."""
-    return [{"type": "text", "text": stable}, {"type": "text", "text": context}]
+    """The system prompt as two text blocks: the fixed instructions (cached) first, then the per-request context."""
+    return [{"type": "text", "text": stable, "cache_control": CACHE}, {"type": "text", "text": context}]
+
+
+def usage_of(response: Any) -> tuple[int, int, int, int]:
+    """(input, output, cache write, cache read) tokens of one response. input_tokens excludes the cached parts."""
+    u = response.usage
+    return (
+        u.input_tokens,
+        u.output_tokens,
+        getattr(u, "cache_creation_input_tokens", None) or 0,
+        getattr(u, "cache_read_input_tokens", None) or 0,
+    )
 
 
 class _HasFigures(Protocol):
@@ -63,10 +84,27 @@ class Result:
     # An Answer for questions, a Report for monthly reports (assistant/report.py).
     answer: Any
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
-    input_tokens: int = 0
+    input_tokens: int = 0  # uncached input only, as the API reports it
     output_tokens: int = 0
+    cache_creation_input_tokens: int = 0
+    cache_read_input_tokens: int = 0
     latency_ms: int = 0
     model: str = ""
+
+    def add_usage(self, response: Any) -> None:
+        i, o, w, r = usage_of(response)
+        self.input_tokens += i
+        self.output_tokens += o
+        self.cache_creation_input_tokens += w
+        self.cache_read_input_tokens += r
+
+    def usage(self) -> dict[str, int]:
+        return {
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "cache_creation_input_tokens": self.cache_creation_input_tokens,
+            "cache_read_input_tokens": self.cache_read_input_tokens,
+        }
 
 
 def _error_answer(text: str) -> Answer:
@@ -104,6 +142,7 @@ class Assistant:
             system=system,
             messages=messages,
             tools=TOOL_DEFINITIONS,
+            cache_control=CACHE,
             output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
             # On a policy decline the API re-runs the request on a fallback model inside the same call.
             betas=["server-side-fallback-2026-07-01"],
@@ -139,8 +178,7 @@ class Assistant:
                     result.answer = error("This question needs too much work. Please ask a narrower question.")
                     break
                 response = self._create(system, messages, schema)
-                result.input_tokens += response.usage.input_tokens
-                result.output_tokens += response.usage.output_tokens
+                result.add_usage(response)
                 result.model = response.model
 
                 if response.stop_reason == "refusal":
