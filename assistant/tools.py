@@ -200,10 +200,11 @@ def list_entries(
     if patient_id:
         where.append("e.patient_id = %(patient)s")
         params["patient"] = patient_id[:64]
+    # `clause` joins only the fixed SQL fragments above; every value is a bound parameter.
     clause = " AND ".join(where)
     agg = conn.execute(
         "SELECT count(*)::int AS n, coalesce(sum(e.amount_cents), 0)::bigint AS total "
-        f"FROM cash_entries e WHERE {clause}",
+        f"FROM cash_entries e WHERE {clause}",  # nosec B608
         params,
     ).fetchone()
     items = conn.execute(
@@ -214,7 +215,7 @@ def list_entries(
         WHERE {clause}
         ORDER BY e.date, e.created_at, e.id
         LIMIT %(limit)s
-        """,
+        """,  # nosec B608
         params,
     ).fetchall()
     return {"count": agg["n"], "total_cents": int(agg["total"]), "returned": len(items), "entries": items}

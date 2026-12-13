@@ -63,7 +63,7 @@ Next.js 16 · React 19 · TypeScript (strict) · Tailwind 4 · next-intl · Driz
 Better Auth · Stripe · Python 3.12 · FastAPI · Anthropic SDK · Vitest · pytest · Biome · Ruff · Vercel.
 
 Every dependency is pinned to an exact, current, advisory-free version: see
-[docs/dependencies.md](docs/dependencies.md). CI runs `npm audit` and `pip-audit`; Dependabot is on.
+[docs/dependencies.md](docs/dependencies.md). CI runs `npm audit`, `pip-audit`, bandit and gitleaks in a `security` job; Dependabot is on.
 
 ## How it was built with Claude Code
 
@@ -145,4 +145,11 @@ GitHub Actions workflow.
 
 - Only fictitious data (generated with Faker). No health data. No real keys in the repository.
 - Keys live only in environment variables. Stripe runs in test mode and live keys are rejected.
-- Security headers (HSTS, `X-Frame-Options: DENY`, `nosniff`, referrer and permissions policies).
+- Security headers (HSTS, `X-Frame-Options: DENY`, `nosniff`, referrer and permissions policies) and a
+  nonce-based Content-Security-Policy (`src/proxy.ts`).
+- Abuse limits for the public demo: rate limits on sign-in, sign-up, demo sign-in, password change and
+  every write (`src/server/rate-limit.ts`; Better Auth does not limit server-side `auth.api` calls), row
+  quotas per clinic, and daily and per-question caps on the assistant. `SIGNUP_ENABLED=false` closes sign-up.
+- "Try the demo" gives each visitor a private copy of the demo clinic (`src/server/demo-sandbox.ts`),
+  deleted after two hours, so no visitor can change what the next one sees.
+- CI `security` job: `npm audit`, `pip-audit`, bandit and a gitleaks scan of the whole git history.

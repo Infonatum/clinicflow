@@ -12,7 +12,7 @@ Configure DATABASE_URL_READONLY (and, for evals, the variables in .env.example) 
 from __future__ import annotations
 
 import os
-import subprocess
+import subprocess  # nosec B404
 import sys
 from datetime import date
 from pathlib import Path
@@ -63,7 +63,8 @@ def demo_list_entries(start: str, end: str, type: str | None = None, limit: int 
 
 
 def _run(cmd: list[str], timeout: int) -> str:
-    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout, check=False)  # noqa: S603
+    # Only fixed command lists from this file (pytest, evals) reach subprocess.run.
+    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout, check=False)  # noqa: S603  # nosec B603
     tail = (proc.stdout + proc.stderr)[-6000:]
     return f"exit code {proc.returncode}\n{tail}"
 

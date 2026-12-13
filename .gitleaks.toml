@@ -1,0 +1,14 @@
+# Secret scan of the whole git history (CI job `security`). Default rules plus an allowlist for
+# values that are fake on purpose: CI-only passwords and test fixtures.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fictitious CI and test credentials"
+regexes = [
+  '''ci-only-[a-z0-9-]*''',
+  '''test-only-[a-z0-9-]*''',
+  '''local-only-not-a-secret[a-z0-9-]*''',
+  '''clinicflow(_ro)?:clinicflow(_ro)?@127\.0\.0\.1''',
+  '''@ep-x-pooler\.neon\.tech''',
+]
