@@ -273,6 +273,21 @@ One server function `getFinancialSummary(period: 'day' | 'month' | 'year', date)
 - **Rate limit**: demo — 10 questions per hour per IP and 50 per day globally per demo clinic; regular accounts —
   30 per hour. Max 6 tool calls and bounded output tokens per question.
 
+### F8b Collection agent — payment reminders (added 2026-12-13)
+
+- Screen `/collections` ("Payment Reminders"), opened from the Overview's outstanding charges. "Suggest reminders"
+  runs the agent (`assistant/reminders.py`, `POST /api/py/reminders`) with the assistant's token, read-only role and
+  caps, restricted to `list_pending_charges` and `get_patient_balance`.
+- One draft per patient with overdue charges, in the screen language. The model writes only the message; the
+  patient, overdue total, charge count and oldest due date come from the tool result. Amounts in a message must be
+  that patient's own figures, and links are refused (one retry, then the draft is dropped). The app checks the
+  figures against the charges again and skips patients reminded in the last 7 days.
+- `collection_reminders` (clinic, patient, overdue figures, agent text, final text, status draft / sent /
+  dismissed, model, mock flag, who decided and when). A new run replaces the open drafts.
+- Human in the loop: edit, approve and send, or dismiss each draft. No email or messaging provider: "send" records
+  the decision only. Without an Anthropic key a scripted mock writes labeled demo drafts.
+- Evals: cases 18-19 (`assistant/evals/test_reminders_eval.py`).
+
 ### F9 Evals
 
 - `services/assistant/evals/cases.yaml`: ~15 questions over the demo seed with a **frozen reference date**
