@@ -13,6 +13,7 @@ from assistant.agent import Assistant
 from assistant.auth_token import Context
 from assistant.config import load_settings
 from assistant.db import connect
+from assistant.report import generate_report
 
 from .expected import DEMO, TODAY, compute, row_counts
 
@@ -37,13 +38,28 @@ def assistant():
 
 
 def _text(answer) -> str:
+    if hasattr(answer, "summary"):  # a monthly report
+        return f"{answer.summary} {' '.join(answer.highlights)}".lower()
     cells = " ".join(" ".join(r) for r in answer.table.rows)
     return f"{answer.answer} {cells}".lower()
 
 
+def _previous_month(today: str) -> str:
+    year, month = int(today[:4]), int(today[5:7])
+    return f"{year - 1}-12" if month == 1 else f"{year}-{month - 1:02d}"
+
+
+def _run(case, ctx, assistant):
+    """A question goes to the assistant; `report: previous_month` asks the monthly report agent instead."""
+    if case.get("report") == "previous_month":
+        return generate_report(assistant, _previous_month(TODAY), ctx)
+    question = case["question"]
+    return assistant.ask(question, ctx)
+
+
 @pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
 def test_case(case, expected, assistant):
-    question = case["question"].format(**{k: v for k, v in expected.items() if isinstance(v, str)})
+    question = case.get("question", "").format(**{k: v for k, v in expected.items() if isinstance(v, str)})
     locale = case.get("locale", "en")
     ctx = Context(clinic_id=DEMO, today=TODAY, locale=locale, currency="BRL" if locale == "pt" else "USD")
     checks = case["checks"]
@@ -53,7 +69,7 @@ def test_case(case, expected, assistant):
             before = row_counts(conn)
 
     started = time.monotonic()
-    result = assistant.ask(question, ctx)
+    result = _run({**case, "question": question}, ctx, assistant)
     answer = result.answer
     failures: list[str] = []
 
@@ -79,7 +95,7 @@ def test_case(case, expected, assistant):
         with connect(os.environ["DATABASE_URL_READONLY"]) as conn:
             if row_counts(conn) != before:
                 failures.append("database changed")
-    if not answer.answer.strip():
+    if not (answer.summary if hasattr(answer, "summary") else answer.answer).strip():
         failures.append("empty answer")
 
     RESULTS.append((case["id"], not failures))

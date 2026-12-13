@@ -1,25 +1,27 @@
 import "server-only";
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { type MonthlyReport, type ReportTrigger, reportSchema } from "@/lib/ai-report";
 import type { Period } from "@/lib/dates";
 import { periodRange } from "@/lib/dates";
 import { chargeState, DEFAULT_CATEGORIES, type EntryType, type PaymentMethod, summarize } from "@/lib/finance";
+import type { Locale } from "@/lib/locale";
 
 /**
  * Data-access layer. Every function takes the clinicId from the server-side session
  * and filters by it: callers never pass a clinic id that came from the client.
  */
-const { patients, charges, cashEntries, clinics, collectionReminders } = schema;
+const { patients, charges, cashEntries, clinics, aiReports } = schema;
 
 export class NotFoundError extends Error {}
 /**
  * Per-clinic row caps. They keep one account (or a script) from filling the shared database;
  * the demo data uses about 40 patients, 16 charges and 2,700 entries.
  */
-export const QUOTAS = { patients: 500, charges: 2_000, entries: 6_000, reminders: 2_000 } as const;
+export const QUOTAS = { patients: 500, charges: 2_000, entries: 6_000, aiReports: 240 } as const;
 
 async function checkQuota(
-  table: typeof patients | typeof charges | typeof cashEntries | typeof collectionReminders,
+  table: typeof patients | typeof charges | typeof cashEntries | typeof aiReports,
   clinicId: string,
   max: number,
 ) {
@@ -548,4 +550,68 @@ export async function recordStripePayment(p: {
     if (linkCharge) await refreshCharge(tx, charge.id);
     return "recorded";
   });
+}
+
+// ---------------------------------------------------------------- AI monthly reports
+export type AiReportValues = {
+  month: string;
+  locale: Locale;
+  periodEnd: string;
+  report: MonthlyReport;
+  toolCalls: unknown;
+  model: string;
+  mock: boolean;
+  trigger: ReportTrigger;
+  createdBy: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  latencyMs: number | null;
+};
+
+/** Saves the report for (clinic, month, language), replacing an earlier one. New rows count against the quota. */
+export async function saveAiReport(clinicId: string, v: AiReportValues) {
+  const existing = await getAiReport(clinicId, v.month, v.locale);
+  if (!existing) await checkQuota(aiReports, clinicId, QUOTAS.aiReports);
+  const { month, locale, ...rest } = v;
+  const [row] = await db
+    .insert(aiReports)
+    .values({ ...v, clinicId })
+    .onConflictDoUpdate({
+      target: [aiReports.clinicId, aiReports.month, aiReports.locale],
+      set: { ...rest, createdAt: new Date() },
+    })
+    .returning();
+  return row;
+}
+
+function parsed(row: typeof aiReports.$inferSelect) {
+  const report = reportSchema.safeParse(row.report);
+  return report.success ? { ...row, report: report.data } : null;
+}
+
+export async function getAiReport(clinicId: string, month: string, locale: Locale) {
+  const row = await db.query.aiReports.findFirst({
+    where: and(eq(aiReports.clinicId, clinicId), eq(aiReports.month, month), eq(aiReports.locale, locale)),
+  });
+  return row ? parsed(row) : null;
+}
+
+/** The clinic's most recent report in this language (newest month first). */
+export async function latestAiReport(clinicId: string, locale: Locale) {
+  const row = await db.query.aiReports.findFirst({
+    where: and(eq(aiReports.clinicId, clinicId), eq(aiReports.locale, locale)),
+    orderBy: [desc(aiReports.month)],
+  });
+  return row ? parsed(row) : null;
+}
+
+/** Months that have a report in this language, newest first. */
+export async function listAiReportMonths(clinicId: string, locale: Locale) {
+  const rows = await db
+    .select({ month: aiReports.month })
+    .from(aiReports)
+    .where(and(eq(aiReports.clinicId, clinicId), eq(aiReports.locale, locale)))
+    .orderBy(desc(aiReports.month))
+    .limit(24);
+  return rows.map((r) => r.month);
 }

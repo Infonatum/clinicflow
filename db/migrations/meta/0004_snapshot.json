@@ -1,5 +1,5 @@
 {
-  "id": "6de033cf-dc37-4e47-8ec7-7e41688f3eea",
+  "id": "0da57653-c45c-4876-bd2a-96252f7a34db",
   "prevId": "40265986-24b2-498a-a17d-1a02232aaa12",
   "version": "7",
   "dialect": "postgresql",
@@ -125,6 +125,179 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ai_reports": {
+      "name": "ai_reports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "clinic_id": {
+          "name": "clinic_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month": {
+          "name": "month",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "locale": {
+          "name": "locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_end": {
+          "name": "period_end",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "report": {
+          "name": "report",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tool_calls": {
+          "name": "tool_calls",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mock": {
+          "name": "mock",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "trigger": {
+          "name": "trigger",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "latency_ms": {
+          "name": "latency_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_reports_clinic_month_locale_uq": {
+          "name": "ai_reports_clinic_month_locale_uq",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "locale",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_reports_clinic_id_clinics_id_fk": {
+          "name": "ai_reports_clinic_id_clinics_id_fk",
+          "tableFrom": "ai_reports",
+          "tableTo": "clinics",
+          "columnsFrom": [
+            "clinic_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_reports_created_by_user_id_fk": {
+          "name": "ai_reports_created_by_user_id_fk",
+          "tableFrom": "ai_reports",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ai_reports_month_format": {
+          "name": "ai_reports_month_format",
+          "value": "\"ai_reports\".\"month\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
+        },
+        "ai_reports_locale": {
+          "name": "ai_reports_locale",
+          "value": "\"ai_reports\".\"locale\" IN ('en', 'pt')"
+        },
+        "ai_reports_trigger": {
+          "name": "ai_reports_trigger",
+          "value": "\"ai_reports\".\"trigger\" IN ('cron', 'manual')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.app_rate_limits": {
@@ -735,236 +908,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.collection_reminders": {
-      "name": "collection_reminders",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "clinic_id": {
-          "name": "clinic_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "patient_id": {
-          "name": "patient_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "overdue_cents": {
-          "name": "overdue_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "charge_count": {
-          "name": "charge_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "oldest_due_date": {
-          "name": "oldest_due_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "message": {
-          "name": "message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "draft_message": {
-          "name": "draft_message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "reminder_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'draft'"
-        },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mock": {
-          "name": "mock",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "reminders_clinic_status_idx": {
-          "name": "reminders_clinic_status_idx",
-          "columns": [
-            {
-              "expression": "clinic_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "reminders_clinic_patient_idx": {
-          "name": "reminders_clinic_patient_idx",
-          "columns": [
-            {
-              "expression": "clinic_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "patient_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "collection_reminders_clinic_id_clinics_id_fk": {
-          "name": "collection_reminders_clinic_id_clinics_id_fk",
-          "tableFrom": "collection_reminders",
-          "tableTo": "clinics",
-          "columnsFrom": [
-            "clinic_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "collection_reminders_patient_id_patients_id_fk": {
-          "name": "collection_reminders_patient_id_patients_id_fk",
-          "tableFrom": "collection_reminders",
-          "tableTo": "patients",
-          "columnsFrom": [
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "collection_reminders_created_by_user_id_fk": {
-          "name": "collection_reminders_created_by_user_id_fk",
-          "tableFrom": "collection_reminders",
-          "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "collection_reminders_decided_by_user_id_fk": {
-          "name": "collection_reminders_decided_by_user_id_fk",
-          "tableFrom": "collection_reminders",
-          "tableTo": "user",
-          "columnsFrom": [
-            "decided_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "reminders_overdue_range": {
-          "name": "reminders_overdue_range",
-          "value": "\"collection_reminders\".\"overdue_cents\" > 0 AND \"collection_reminders\".\"overdue_cents\" <= 100000000"
-        },
-        "reminders_charge_count_positive": {
-          "name": "reminders_charge_count_positive",
-          "value": "\"collection_reminders\".\"charge_count\" > 0"
-        },
-        "reminders_message_length": {
-          "name": "reminders_message_length",
-          "value": "char_length(\"collection_reminders\".\"message\") BETWEEN 1 AND 2000"
-        },
-        "reminders_draft_message_length": {
-          "name": "reminders_draft_message_length",
-          "value": "char_length(\"collection_reminders\".\"draft_message\") BETWEEN 1 AND 2000"
-        },
-        "reminders_decided": {
-          "name": "reminders_decided",
-          "value": "(\"collection_reminders\".\"status\" = 'draft') = (\"collection_reminders\".\"decided_at\" IS NULL)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.patients": {
       "name": "patients",
       "schema": "",
@@ -1427,15 +1370,6 @@
         "ach",
         "zelle_venmo",
         "hsa_fsa"
-      ]
-    },
-    "public.reminder_status": {
-      "name": "reminder_status",
-      "schema": "public",
-      "values": [
-        "draft",
-        "sent",
-        "dismissed"
       ]
     }
   },
