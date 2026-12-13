@@ -93,6 +93,8 @@ jobs:
         with: { node-version: 24, cache: npm }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12" }
+      - name: Exact pins, hash-locked Python and docs/dependencies.md in step
+        run: node scripts/check-deps.ts
       - name: npm advisories (all dependencies, any severity)
         run: npm audit --audit-level=low
       - name: Install Python tooling (hash-locked)
