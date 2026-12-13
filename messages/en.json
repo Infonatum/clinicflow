@@ -122,7 +122,9 @@
     "testCard": "Test mode: pay with card 4242 4242 4242 4242, any future date and any CVC.",
     "stripeUnavailable": "Online payments are not configured.",
     "totalOpen": "Total outstanding",
-    "noneOpen": "No outstanding balances."
+    "noneOpen": "No outstanding balances.",
+    "mockCheckout": "Open simulated checkout ↗",
+    "mockNotice": "Demo mode: Stripe is not connected, so this link opens a simulated checkout. Paying it settles the charge like a real online payment, but no money moves."
   },
   "cash": {
     "title": "Daily Summary",
@@ -256,5 +258,13 @@
     "demoReadOnly": "This is not available in the demo account.",
     "notFound": "Not found.",
     "generic": "Something went wrong. Please try again."
+  },
+  "mockCheckout": {
+    "banner": "Simulated checkout (demo). Stripe is not connected and no money moves.",
+    "pay": "Pay {amount}",
+    "note": "Paying records an online payment on the clinic's daily summary and settles this charge, as a real Stripe payment would.",
+    "alreadyPaid": "This charge is already paid.",
+    "expired": "This payment link is no longer valid. Ask the clinic for a new one.",
+    "tooMany": "Too many payments right now. Please try again in a few minutes."
   }
 }

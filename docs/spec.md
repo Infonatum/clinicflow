@@ -220,6 +220,9 @@ One server function `getFinancialSummary(period: 'day' | 'month' | 'year', date)
 3. `checkout.session.completed` webhook: verify signature → idempotent by `stripe_event_id` → insert income entry
    (`source=stripe`, method `card`, date = today in clinic time zone, linked to patient and charge) → update charge status.
 4. The cash book and the charge show it on refresh. Demo shows a "Use test card 4242 4242 4242 4242" hint.
+5. Mock mode (no `STRIPE_SECRET_KEY`): the link opens `/pay/mock/<session id>`, a simulated checkout labeled as a demo.
+   The session id (`cs_mock_<locale>_<amount>_<128 random bits>`) is stored on the charge like a real one; paying
+   calls `recordStripePayment` with it as the idempotency key, so steps 3-4 behave the same. Rate-limited per clinic.
 
 ### F8 AI assistant — "Ask your finances"
 

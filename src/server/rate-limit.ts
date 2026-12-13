@@ -15,6 +15,8 @@ export const LIMITS = {
   demoPerIp: { max: 5, windowSeconds: 3600 },
   writesPerClinic: { max: 60, windowSeconds: 60 },
   paymentLinksPerClinic: { max: 10, windowSeconds: 600 },
+  // Simulated checkout payments (mock mode, public page): same cap as the links that create them.
+  mockCheckoutsPerClinic: { max: 10, windowSeconds: 600 },
   // Assistant questions call a paid model. Demo sandboxes are deleted after two hours, so these
   // counters live here rather than in assistant_requests, whose rows go with the sandbox.
   assistantGlobalPerDay: { max: Number(process.env.ASSISTANT_DAILY_CAP) || 300, windowSeconds: 86400 },

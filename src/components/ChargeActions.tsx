@@ -117,6 +117,7 @@ export function PaymentLinkButton({ chargeId }: { chargeId: string }) {
   const t = useTranslations();
   const [pending, start] = useTransition();
   const [url, setUrl] = useState<string | null>(null);
+  const [mock, setMock] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   return (
@@ -129,8 +130,10 @@ export function PaymentLinkButton({ chargeId }: { chargeId: string }) {
           start(async () => {
             setError(null);
             const r = await createPaymentLink(chargeId);
-            if (r.ok) setUrl(r.url);
-            else setError(r.error);
+            if (r.ok) {
+              setUrl(r.url);
+              setMock(r.mock);
+            } else setError(r.error);
           })
         }
       >
@@ -153,9 +156,9 @@ export function PaymentLinkButton({ chargeId }: { chargeId: string }) {
           </button>
         </div>
         <a className="btn-primary mt-4" href={url ?? "#"} target="_blank" rel="noopener noreferrer">
-          Stripe Checkout ↗
+          {mock ? t("charges.mockCheckout") : "Stripe Checkout ↗"}
         </a>
-        <p className="mt-3 text-xs text-zinc-500">{t("charges.testCard")}</p>
+        <p className="mt-3 text-xs text-zinc-500">{mock ? t("charges.mockNotice") : t("charges.testCard")}</p>
       </Panel>
     </div>
   );
