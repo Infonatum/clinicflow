@@ -2,15 +2,30 @@
 
 Multi-tenant finance and admin app for small clinics, with an AI assistant ("Ask your finances").
 Spec: `docs/spec.md`. Legacy-system notes: `docs/extraction.md`. Dependency record: `docs/dependencies.md`.
+This file is the single source of agent instructions; `AGENTS.md` points other coding agents here.
 
 ## Stack
 
 - Next.js 16 App Router, React 19, strict TypeScript, Tailwind 4, next-intl (cookie `cf_locale`, no locale routes).
 - Postgres with Drizzle ORM (`src/db/schema.ts`, migrations in `db/migrations`).
-- Better Auth 1.7.30, email and password only, no plugins except `nextCookies`.
+- Better Auth 1.7.30, email and password only, no plugins except `nextCookies`. `SIGNUP_ENABLED=false` closes
+  public sign-up (`src/lib/signup.ts`); the demo keeps working.
 - Stripe Checkout in test mode only (`sk_test_`/`rk_test_` keys are enforced).
 - Python 3.12 FastAPI service in `assistant/` (served at `/api/py/*`, Vercel function `api/index.py`):
   Claude tool loop with structured JSON output, read-only Postgres role.
+- Vercel: the build runs `db:migrate` first; a daily cron (`/api/cron/reset-demo`, Bearer `CRON_SECRET`) reseeds
+  the template demo clinics, deletes expired sandboxes and prunes rate-limit rows.
+
+## App map
+
+- Nav has four entries: Overview (`/dashboard`), Patients, Reports, Settings. Transactions are recorded on the
+  Overview; Reports (daily summary, monthly, yearly) are read-only. `/cash`, `/charges` and `/assistant` only
+  redirect to the Overview, so keep old links working rather than adding pages back.
+- Ask AI opens from a floating launcher (`AssistantLauncher.tsx`, anchor `#ask-ai`) on every app page.
+- Settings holds the in-app language switch (the public landing, login and sign-up pages have their own), the
+  clinic name and the password change.
+- English is en-US for US private practices (card, cash, check, ACH, Zelle / Venmo, HSA / FSA); Portuguese adds Pix
+  and CPF. Each language has its own seeded demo clinic (`src/lib/demo.ts`).
 
 ## Commands
 
@@ -33,13 +48,34 @@ Spec: `docs/spec.md`. Legacy-system notes: `docs/extraction.md`. Dependency reco
 - Money is integer cents everywhere. Currency, time zone, Pix, tax id (CPF) and phone format come from
   `src/lib/locale.ts`: English = USD, UTC, no Pix, no CPF; Portuguese = BRL, America/Sao_Paulo, Pix, CPF.
 - Every data access goes through `src/server/data.ts` and takes `clinicId` from the session
-  (`requireSession()`), never from the request body. Add a tenancy test for any new query.
+  (`requireSession()`), never from the request body. Add a case to `tests/tenancy.test.ts` for any new query
+  (clinic B must not read, edit or charge clinic A's rows).
+- New inserts call `checkQuota` (`QUOTAS` in `data.ts`: patients, charges, entries per clinic), and every write
+  server action is rate-limited per clinic (`LIMITS.writesPerClinic`).
 - Server actions return `ActionResult` from `src/actions/result.ts` and validate input with zod
   (`src/lib/validation.ts`).
 - The assistant never writes. Its tools are in `assistant/tools.py`, always filtered by the `clinic_id`
   from the signed token; the model never sees or chooses the clinic. Figures in answers must come from
   tool outputs (`agent.py` verifies them).
 - No appointments or clinical data: this app models only the financial and administrative side.
+
+## Demo sandbox
+
+- "Try the demo" never signs visitors into the seeded demo clinics: those are templates. `src/server/demo-sandbox.ts`
+  copies the template for the visitor's language into a private clinic with `clinics.demo_expires_at` set
+  (2-hour TTL, at most 100 active). Deleting the clinic cascades to its users, sessions and rows.
+- Treat a clinic with `demo_expires_at` as disposable; never let it reach the templates. Demo emails
+  (`@sandbox.clinicflow.app` and the template accounts) are reserved and cannot sign up.
+- After changing the seed, follow the `seed-data` skill so the evals still pass.
+
+## Abuse limits
+
+- `src/server/rate-limit.ts` holds every limit (`LIMITS`), counted in Postgres (`app_rate_limits`) by fixed
+  window. Better Auth does not limit server-side `auth.api` calls, so sign-in, sign-up, demo sign-in and password
+  change are limited in the server actions (`src/actions/auth.ts`). Payment links have their own limit.
+- Assistant caps: a global daily cap (`ASSISTANT_DAILY_CAP`, default 300), demo caps per day and per IP, a
+  per-clinic hourly cap, and per-question token limits in `assistant/config.py`. Add new paid or public
+  entry points to these limits, with a test in `tests/rate-limit.test.ts` or `tests/quota.test.ts`.
 
 ## Security rules (non-negotiable)
 
@@ -50,12 +86,17 @@ Spec: `docs/spec.md`. Legacy-system notes: `docs/extraction.md`. Dependency reco
   bumping one, check it is the latest stable release with no known advisories (`npm audit`, `pip-audit`)
   and record it in `docs/dependencies.md`.
 - Stripe stays in test mode; webhooks are verified and deduplicated by event id.
+- Pages get a nonce-based Content-Security-Policy from `src/proxy.ts` (tested in `tests/csp.test.ts`). No inline
+  scripts or styles without the nonce, no third-party origins; other security headers are in `next.config.ts`.
+- CI (`.github/workflows/ci.yml`) has three jobs that must pass: `web`, `assistant` and `security`
+  (`npm audit --audit-level=low`, `pip-audit`, bandit, gitleaks over the full history, allowlist in
+  `.gitleaks.toml`). Evals run in a separate manual workflow.
 
 ## Claude Code harness in this repo
 
 - MCP server `clinicflow-demo` (`.mcp.json`, `mcp/clinicflow_demo_server.py`): read-only demo-clinic
   tools, unit tests and evals.
-- Hooks (`.claude/settings.json`): fast checks before `git commit`, a migration reminder after editing
-  the schema, and a block on env files.
+- Hooks (`.claude/settings.json`, scripts in `.claude/hooks/`): fast checks before `git commit`, a migration
+  reminder after editing the schema, and a block on env files.
 - Subagent `migration-reviewer`: review every new migration before committing it.
 - Skill `seed-data`: how to change the demo seed without breaking the evals.
