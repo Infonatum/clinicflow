@@ -215,7 +215,8 @@
     "remaining": "{count} perguntas restantes nesta hora",
     "launcher": "Pergunte à IA",
     "close": "Fechar",
-    "mockNotice": "Resposta de demonstração: nenhum modelo de IA está conectado, então um assistente roteirizado usou as mesmas ferramentas de leitura nos seus dados."
+    "mockNotice": "Resposta de demonstração: nenhum modelo de IA está conectado, então um assistente roteirizado usou as mesmas ferramentas de leitura nos seus dados.",
+    "signedOut": "Sua sessão terminou. Entre de novo."
   },
   "settings": {
     "title": "Configurações",
@@ -258,7 +259,8 @@
     "passwordEmail": "A senha não pode conter o seu e-mail.",
     "demoReadOnly": "Isto não está disponível na conta de demonstração.",
     "notFound": "Não encontrado.",
-    "generic": "Algo deu errado. Tente de novo."
+    "generic": "Algo deu errado. Tente de novo.",
+    "clinicName": "Use de 2 a 120 caracteres."
   },
   "mockCheckout": {
     "banner": "Checkout simulado (demonstração). O Stripe não está conectado e nenhum dinheiro é movimentado.",
@@ -267,5 +269,22 @@
     "alreadyPaid": "Esta cobrança já foi paga.",
     "expired": "Este link de pagamento não é mais válido. Peça um novo à clínica.",
     "tooMany": "Muitos pagamentos agora. Tente novamente em alguns minutos."
+  },
+  "validation": {
+    "required": "Preencha este campo.",
+    "requiredSelect": "Selecione uma opção da lista.",
+    "requiredChoice": "Marque esta opção para continuar.",
+    "email": "Informe um e-mail válido, como nome@exemplo.com.",
+    "url": "Informe um endereço web válido.",
+    "typeMismatch": "Informe um valor no formato esperado.",
+    "pattern": "Informe um valor no formato solicitado.",
+    "tooShort": "Use pelo menos {min} caracteres (você digitou {length}).",
+    "tooLong": "Use no máximo {max} caracteres.",
+    "rangeUnderflow": "Informe um valor igual ou maior que {min}.",
+    "rangeOverflow": "Informe um valor igual ou menor que {max}.",
+    "step": "Informe um valor válido.",
+    "number": "Informe um número.",
+    "date": "Informe uma data completa e válida.",
+    "badInput": "Informe um valor válido."
   }
 }

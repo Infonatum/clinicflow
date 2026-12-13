@@ -18,6 +18,9 @@ export type EntryFormValue = {
   patientId?: string | null;
   chargeId?: string | null;
 };
+const SHOWN_FIELDS = ["amountCents", "paymentMethod", "description", "category", "date"];
+const SHOWN_FIELDS_INCOME = [...SHOWN_FIELDS, "patientId", "chargeId"];
+
 export type Option = { id: string; label: string; patientId?: string; remainingCents?: number };
 
 export function EntryForm({
@@ -39,9 +42,12 @@ export function EntryForm({
   const [chargeId, setChargeId] = useState(value.chargeId ?? "");
   const [amount, setAmount] = useState(value.amountCents ? f.amountInput(value.amountCents) : "");
   const [patientId, setPatientId] = useState(value.patientId ?? "");
+  const income = value.type === "income";
   const fe = state?.fieldErrors ?? {};
   const err = (k: string) => (fe[k] ? t(fe[k] as never) : undefined);
-  const income = value.type === "income";
+  // Errors on fields this form does not show (e.g. a patient link on an expense) still need a message.
+  const shown = income ? SHOWN_FIELDS_INCOME : SHOWN_FIELDS;
+  const otherError = Object.entries(fe).find(([k]) => !shown.includes(k))?.[1];
   const methods = paymentMethodsFor(f.locale, value.paymentMethod);
   const charge = charges.find((c) => c.id === chargeId);
 
@@ -75,6 +81,7 @@ export function EntryForm({
               ))}
             </select>
             {charge && <input type="hidden" name="patientId" value={charge.patientId} />}
+            <FieldError message={err("patientId")} />
           </div>
           <div>
             <label className="label" htmlFor="chargeId">
@@ -100,6 +107,7 @@ export function EntryForm({
                   </option>
                 ))}
             </select>
+            <FieldError message={err("chargeId")} />
           </div>
         </>
       )}
@@ -169,6 +177,7 @@ export function EntryForm({
             <option key={c} value={c} />
           ))}
         </datalist>
+        <FieldError message={err("category")} />
       </div>
       <div>
         <label className="label" htmlFor="date">
@@ -182,7 +191,7 @@ export function EntryForm({
           {t(state.error as never)}
         </p>
       )}
-      {err("patientId") && <p className="text-sm text-red-600 md:col-span-2">{err("patientId")}</p>}
+      {otherError && <p className="text-sm text-red-600 md:col-span-2">{t(otherError as never)}</p>}
       <div className="flex gap-2 md:col-span-2">
         <button type="submit" className="btn-primary" disabled={pending}>
           {t("common.save")}
