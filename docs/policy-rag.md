@@ -41,7 +41,9 @@ flowchart LR
   removed, plural stem, word and bigram features, FNV-1a into 1024 signed buckets, L2-normalized). The TypeScript
   copy (documents) and the Python copy (questions) are pinned to the same output by a shared fixture.
 - Saving embeds first, then replaces the document and all of its chunks in one transaction. If embedding fails,
-  nothing is written.
+  nothing is written. Unchanged title and text are not embedded again, and with Voyage every save counts against a
+  per-clinic hourly cap and a global daily cap (`documentEmbedsPerClinic`, `documentEmbedsGlobalPerDay`), so demo
+  sandboxes cannot run up the embedding bill.
 
 ## Retrieval
 

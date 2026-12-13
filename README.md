@@ -316,30 +316,30 @@ All names are in [`.env.example`](.env.example); values never go in the reposito
 > list of names (the docs check requires every one in the table below), and `.env.local` is for local development
 > only and never committed. Variables marked "no" have defaults in code: set them in Vercel only to change one.
 
-| Variable                                     | Required     | Purpose                                                                 |
-| -------------------------------------------- | ------------ | ----------------------------------------------------------------------- |
-| `DATABASE_URL`                               | yes          | Postgres connection (pooled on Neon)                                    |
-| `DATABASE_URL_UNPOOLED`                      | no           | Direct connection for migrations (set by the Neon integration)          |
-| `DATABASE_URL_READONLY`                      | one of       | Full URL of the assistant's read-only role...                           |
-| `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`    | one of       | ...or the role and a 24+ character password: migrations create the role |
-| `BETTER_AUTH_SECRET`                         | yes          | Session signing secret                                                  |
-| `BETTER_AUTH_URL`                            | local        | Public URL; detected automatically on Vercel                            |
-| `DEMO_USER_PASSWORD`                         | yes          | Password of the template demo accounts (seed and cron)                  |
-| `SIGNUP_ENABLED`                             | no           | `true` turns on real sign-up and log-in; unset = demo-only placeholders |
-| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | with sign-up | Cloudflare Turnstile keys; required in production when sign-up is on    |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | no           | Stripe **test** key + webhook secret (live keys rejected); unset = mock |
-| `STRIPE_MOCK`                                | no           | `false` turns the simulated checkout off when no Stripe key is set      |
-| `ANTHROPIC_API_KEY`                          | no           | Claude API key for the assistant; unset = scripted mock model           |
-| `ASSISTANT_MOCK`                             | no           | `false` turns the mock model off when no Anthropic key is set           |
-| `ASSISTANT_MODEL`                            | no           | Defaults to `claude-opus-5-5`                                           |
-| `ASSISTANT_ROUTING`                          | no           | `off` sends every question to `ASSISTANT_MODEL`; default on             |
-| `ASSISTANT_MODEL_SIMPLE`                     | no           | Model for single-lookup questions; defaults to `claude-haiku-5-5`       |
-| `EMBEDDING_PROVIDER`                         | no           | `mock` or `voyage`; default: `voyage` with a key, else `mock`           |
-| `VOYAGE_API_KEY`                             | no           | Voyage AI key for real policy-document embeddings (demo runs without)   |
-| `VOYAGE_MODEL`                               | no           | Voyage embedding model; defaults to `voyage-4` (1024 dimensions)        |
-| `ASSISTANT_DAILY_CAP`                        | no           | Assistant questions per day across all clinics (default 300)            |
-| `ASSISTANT_TOKEN_SECRET`                     | yes          | Signs the short-lived token from Next.js to the assistant               |
-| `CRON_SECRET`                                | yes          | Bearer secret of the daily `reset-demo` and `monthly-reports` crons     |
+| Variable                                     | Required     | Purpose                                                                                 |
+| -------------------------------------------- | ------------ | --------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                               | yes          | Postgres connection (pooled on Neon)                                                    |
+| `DATABASE_URL_UNPOOLED`                      | no           | Direct connection for migrations (set by the Neon integration)                          |
+| `DATABASE_URL_READONLY`                      | one of       | Full URL of the assistant's read-only role...                                           |
+| `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`    | one of       | ...or the role and a 24+ character password: migrations create the role                 |
+| `BETTER_AUTH_SECRET`                         | yes          | Session signing secret                                                                  |
+| `BETTER_AUTH_URL`                            | local        | Public URL; detected automatically on Vercel                                            |
+| `DEMO_USER_PASSWORD`                         | yes          | Password of the template demo accounts (seed and cron)                                  |
+| `SIGNUP_ENABLED`                             | no           | `true` turns on real sign-up and log-in; unset = demo-only placeholders                 |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | with sign-up | Cloudflare Turnstile keys; required in production when sign-up is on                    |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | no           | Stripe **test** key + webhook secret (live keys rejected); unset = mock                 |
+| `STRIPE_MOCK`                                | no           | `false` turns the simulated checkout off when no Stripe key is set                      |
+| `ANTHROPIC_API_KEY`                          | no           | Claude API key for the assistant; unset = scripted mock model                           |
+| `ASSISTANT_MOCK`                             | no           | `false` turns the mock model off when no Anthropic key is set                           |
+| `ASSISTANT_MODEL`                            | no           | Defaults to `claude-opus-5-5`                                                           |
+| `ASSISTANT_ROUTING`                          | no           | `off` sends every question to `ASSISTANT_MODEL`; default on                             |
+| `ASSISTANT_MODEL_SIMPLE`                     | no           | Model for single-lookup questions; defaults to `claude-haiku-5-5`                       |
+| `EMBEDDING_PROVIDER`                         | no           | `mock` or `voyage`; default: `voyage` with a key, else `mock`                           |
+| `VOYAGE_API_KEY`                             | no           | Voyage AI key for real policy-document embeddings (demo runs without; saves are capped) |
+| `VOYAGE_MODEL`                               | no           | Voyage embedding model; defaults to `voyage-4` (1024 dimensions)                        |
+| `ASSISTANT_DAILY_CAP`                        | no           | Assistant questions per day across all clinics (default 300)                            |
+| `ASSISTANT_TOKEN_SECRET`                     | yes          | Signs the short-lived token from Next.js to the assistant                               |
+| `CRON_SECRET`                                | yes          | Bearer secret of the daily `reset-demo` and `monthly-reports` crons                     |
 
 ## Deploy to Vercel
 

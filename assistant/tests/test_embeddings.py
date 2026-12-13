@@ -115,6 +115,22 @@ def test_voyage_bad_response_is_an_error(monkeypatch):
         embedder_from_env({"VOYAGE_API_KEY": "k"}).embed(["a"], "query")
 
 
+@pytest.mark.parametrize("body", [b"not json", b"[]", b'{"error": "x"}', b'{"data": [{"index": 0}]}', b'{"data": 3}'])
+def test_voyage_malformed_body_is_an_error(monkeypatch, body):
+    """Any unexpected body becomes EmbeddingError (the tool turns it into a ToolError), never a 500."""
+
+    class FakeResponse(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(embeddings.urllib.request, "urlopen", lambda request, timeout: FakeResponse(body))
+    with pytest.raises(EmbeddingError):
+        embedder_from_env({"VOYAGE_API_KEY": "k"}).embed(["a"], "query")
+
+
 def test_embed_rejects_unknown_input_type():
     with pytest.raises(ValueError):
         embedder_from_env({}).embed(["a"], "other")

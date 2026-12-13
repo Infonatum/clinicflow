@@ -130,12 +130,14 @@ export const documentInput = z.object({
     .string()
     .trim()
     .transform((v) => v.replace(/\s+/g, " "))
-    .pipe(z.string().min(1, "errors.required").max(DOCUMENT_TITLE_MAX, "errors.tooLong")),
+    .pipe(z.string().min(1, "errors.required").max(DOCUMENT_TITLE_MAX, "errors.tooLong"))
+    .refine((v) => !v.includes("\0"), "errors.invalidText"),
   locale: z.enum(["en", "pt"], "errors.required"),
   body: z
     .string()
     .transform((v) => v.replace(/\r\n?/g, "\n").trim())
-    .pipe(z.string().min(1, "errors.required").max(DOCUMENT_BODY_MAX, "errors.tooLong")),
+    .pipe(z.string().min(1, "errors.required").max(DOCUMENT_BODY_MAX, "errors.tooLong"))
+    .refine((v) => !v.includes("\0"), "errors.invalidText"),
 });
 
 export const chargeInput = z.object({
