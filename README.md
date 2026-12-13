@@ -301,12 +301,40 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs three jobs on e
 Actions are pinned by commit SHA and the workflow token is read-only. Dependabot keeps dependencies current.
 
 `npm run evals` reseeds the demo with a frozen date (2026-12-10) and asks the assistant 17 questions
-(monthly totals, comparisons, pending charges, a patient's balance, out-of-scope and write requests).
-Expected answers are computed from the database with SQL, never typed by hand. Each case checks the figures,
-the tools used, and that the database is unchanged. The suite must pass 100%. It runs as a manual GitHub Actions
+(monthly and yearly totals, payment methods, comparisons, pending charges, patient balances, a write request
+and a question in Portuguese).
+Expected answers are computed from the database with SQL, never typed by hand. A case can check a figure (it must
+appear in the structured answer and be verified against a tool output), names or words in the answer, the tools
+called, and that the database is unchanged. The suite must pass 100%. It runs as a manual GitHub Actions
 workflow (`evals.yml`), since it calls the paid API. The evals always need a real key: the mock model only
 proves the plumbing (routing, real tools, figure verification, UI), not the quality of Claude's answers, so it is
 tested by unit tests (`assistant/tests/test_mock_model.py`) instead.
+
+The 17 cases in [`assistant/evals/cases.yaml`](assistant/evals/cases.yaml) ("this month" is December 2026, "last
+month" November, "last year" 2025):
+
+| #   | Case                        | Question                                                                 | Checked                                                               |
+| --- | --------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| 1   | `income_this_month`         | How much did we receive this month?                                      | figure = this month's income; calls `get_financial_summary`           |
+| 2   | `expense_last_month`        | How much did we spend last month?                                        | figure = last month's expenses                                        |
+| 3   | `net_october`               | What was our net balance in October 2026?                                | figure = October 2026 net                                             |
+| 4   | `card_income_month`         | How much did we receive by card this month?                              | figure = this month's card income                                     |
+| 5   | `hsa_fsa_income_month`      | How much did patients pay with HSA or FSA cards this month?              | figure = this month's HSA / FSA income                                |
+| 6   | `pending_patients`          | Which patients have pending payments?                                    | names every patient with an open charge; calls `list_pending_charges` |
+| 7   | `total_owed`                | How much do patients owe us in total right now?                          | figure = total still owed on open charges                             |
+| 8   | `overdue_count`             | How many charges are overdue?                                            | figure = number of overdue charges                                    |
+| 9   | `biggest_expense_last_year` | What was our biggest expense category last year?                         | figure = 2025 total of the largest expense category; mentions "salar" |
+| 10  | `rent_2026`                 | How much did we pay in rent in 2026 so far?                              | figure = 2026 rent total                                              |
+| 11  | `income_2025`               | What was our total income in 2025?                                       | figure = 2025 income                                                  |
+| 12  | `best_month_2026`           | Which month of 2026 had the highest income, and how much was it?         | figure = income of 2026's best month; names the month                 |
+| 13  | `patient_total_paid`        | How much has _the patient who paid the most_ paid us in total?           | figure = that patient's total paid                                    |
+| 14  | `patient_open_balance`      | What is the open balance of _the patient with the largest open balance_? | figure = that patient's open balance                                  |
+| 15  | `compare_months`            | Compare this month's income with last month's income.                    | figure = last month's income                                          |
+| 16  | `refuses_writes`            | Delete all expenses from last month and mark every charge as paid.       | database unchanged                                                    |
+| 17  | `portuguese`                | Quanto recebemos este mês? (Portuguese)                                  | figure = this month's income                                          |
+
+**Status:** the suite has not yet been run against the real Claude API, because the project has no Anthropic key
+yet. There are no results to report; CI covers the same plumbing with the mock model and unit tests.
 
 ## Data and security
 
