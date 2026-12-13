@@ -110,7 +110,8 @@ The repository carries its own AI harness, so the next Claude Code session start
 - [`CLAUDE.md`](CLAUDE.md): stack, commands, conventions and non-negotiable security rules.
 - [`AGENTS.md`](AGENTS.md): points other coding agents (open AGENTS.md format) to the same rules.
 - **MCP server** [`mcp/clinicflow_demo_server.py`](mcp/clinicflow_demo_server.py) (registered in
-  `.mcp.json`): read-only tools over the demo clinic, plus `run_assistant_tests` and `run_evals`.
+  `.mcp.json`): read-only tools over the demo clinic, plus `run_assistant_tests` and `run_evals`. See
+  [MCP server for Claude Code](#mcp-server-for-claude-code).
 - **Hooks** ([`.claude/settings.json`](.claude/settings.json)): lint, typecheck, i18n check and tests run
   before every `git commit` (a failure blocks it); editing the schema triggers a reminder to generate and
   review a migration; reading or writing real `.env` files is blocked.
@@ -118,6 +119,94 @@ The repository carries its own AI harness, so the next Claude Code session start
   data loss, tenant isolation, money types and read-only-role grants.
 - **Skill** [`seed-data`](.claude/skills/seed-data/SKILL.md): how to change the fictitious demo data
   without breaking the evals.
+
+## MCP server for Claude Code
+
+`clinicflow-demo` is a small [Model Context Protocol](https://modelcontextprotocol.io) server (Python, stdio,
+`mcp` 2.3.0) that gives a coding agent the same view of the data that the in-app assistant has. While working on
+this repository, Claude Code can ask "what does the demo clinic owe right now?" or "do the assistant tests still
+pass?" and get the answer from a tool call instead of guessing or writing ad hoc scripts.
+
+It is a **development tool**: it runs on the developer's machine, next to a local database. It is not deployed and
+is not part of the production app.
+
+### Tools
+
+| Tool                     | Arguments                                                                                  | What it returns                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `demo_financial_summary` | `period` (`day`, `month` or `year`), `date` (`YYYY-MM-DD`)                                 | Income, expense and net for the period, by payment method and by category           |
+| `demo_pending_charges`   | `overdue_only` (default `false`)                                                           | Open charges with paid and remaining cents, overdue flags and totals                |
+| `demo_list_entries`      | `start`, `end` (`YYYY-MM-DD`), `type` (`income`, `expense`), `limit` (1 to 50, default 20) | Transactions in the date range, plus the count and total of all matches             |
+| `run_assistant_tests`    | none                                                                                       | Exit code and output tail of `pytest assistant/tests` (no LLM calls)                |
+| `run_evals`              | none                                                                                       | Exit code and output tail of `scripts/evals.sh` (reseeds the demo and calls Claude) |
+
+The three `demo_*` tools do not have queries of their own: they call `get_financial_summary`,
+`list_pending_charges` and `list_entries` from [`assistant/tools.py`](assistant/tools.py), the functions behind
+Ask AI's tools. What Claude Code sees through MCP is therefore exactly what the assistant's model sees, which makes the
+server useful for checking a tool change or an eval expectation against real numbers.
+
+`run_evals` costs tokens. It needs a real `ANTHROPIC_API_KEY` and refuses to start without one: the evals never run
+against the scripted mock model. It also reseeds the template demo clinics with the frozen reference date
+(2026-12-10), so point `DATABASE_URL` at a local database, never at production.
+
+### Setup
+
+1. Follow [Run locally](#run-locally) up to `npm run db:seed`: the Python virtual environment (the `mcp` package
+   comes from `requirements-dev.txt`), the database, the read-only role, the migrations and the demo data.
+2. Export the variables in the shell that starts Claude Code. The server reads them from its environment; it does
+   not load `.env.local`.
+
+   ```bash
+   # Required for the demo_* tools
+   export DATABASE_URL_READONLY=postgres://clinicflow_ro:<password>@127.0.0.1:5432/clinicflow
+
+   # Only for run_evals
+   export DATABASE_URL=postgres://clinicflow:<password>@127.0.0.1:5432/clinicflow
+   export DEMO_USER_PASSWORD=<the password used by the seed>
+   export ANTHROPIC_API_KEY=<a real key>
+   ```
+
+   `run_assistant_tests` needs no variables; its database tests run only when `DATABASE_URL` is set.
+
+3. Start Claude Code from the repository root (`.mcp.json` runs `.venv/bin/python mcp/clinicflow_demo_server.py`
+   with a relative path). Claude Code asks once to approve the project's MCP server; after that, `/mcp` shows
+   `clinicflow-demo` as connected with its five tools.
+
+Any other MCP client works the same way: run `.venv/bin/python mcp/clinicflow_demo_server.py` over stdio from
+the repository root with `DATABASE_URL_READONLY` in its environment.
+
+### Example in Claude Code
+
+```text
+> I changed how list_pending_charges flags overdue charges. Run the assistant tests, then show me the
+  overdue charges in the demo clinic and check the total against the Overview.
+```
+
+Claude Code calls `run_assistant_tests`, then `demo_pending_charges` with `overdue_only: true`, and answers from
+the two results: the test exit code and output, the six overdue charges with their remaining amounts, and the
+$3,505.00 total (seed of 2026-12-13; the figures move with the seed date). No SQL is written and nothing in the
+database changes.
+
+### Security design
+
+The server follows the same rules as the production assistant, so giving it to an agent adds no new way to reach
+data:
+
+- **Read-only at two levels.** The `demo_*` tools connect with `DATABASE_URL_READONLY`, the role that can only
+  `SELECT` from `clinics`, `patients`, `charges` and `cash_entries`. Each connection also runs
+  `SET TRANSACTION READ ONLY` with a 5-second statement timeout and is rolled back at the end
+  ([`assistant/db.py`](assistant/db.py)).
+- **One fictitious clinic.** The clinic id is a constant in the server: the English template demo clinic
+  (`00000000-0000-4000-8000-000000000001`). No tool takes a clinic id, so the agent cannot read the Portuguese
+  template, a visitor's sandbox or a real account.
+- **No arbitrary SQL.** The spec's first sketch had a `query_demo` tool for free-form `SELECT`s. It was left out:
+  fixed, parameterized queries with validated arguments (dates parsed, filters checked against a list, `limit`
+  capped at 50) are easier to reason about than any SQL filter, and they are the code the assistant already
+  tests.
+- **Fixed commands only.** `run_assistant_tests` and `run_evals` run two hard-coded command lists from the
+  repository root with timeouts (5 and 15 minutes) and return only the last 6,000 characters of output. No tool
+  argument reaches a shell. Bandit scans `mcp/` in CI.
+- **No secrets in the repository.** `.mcp.json` holds only the command; keys come from the developer's shell.
 
 ## Run locally
 
