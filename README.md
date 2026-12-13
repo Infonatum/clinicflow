@@ -261,7 +261,9 @@ data:
 
 ## Run locally
 
-Requirements: Node 22.12+ (24 recommended), Python 3.12, Postgres 16+.
+Requirements: Node 22.12+ (24 recommended), Python 3.12, Postgres 16+ with the
+[pgvector](https://github.com/pgvector/pgvector) extension 0.8+ (migration `0007_pgvector.sql` runs
+`CREATE EXTENSION vector`; Neon ships pgvector 0.8.7, and CI uses the `pgvector/pgvector:0.8.7-pg18` image).
 
 ```bash
 git clone https://github.com/Infonatum/clinicflow && cd clinicflow
