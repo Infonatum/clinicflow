@@ -7,6 +7,8 @@ import { periodRange } from "@/lib/dates";
 import { chargeState, DEFAULT_CATEGORIES, type EntryType, type PaymentMethod, summarize } from "@/lib/finance";
 import type { Locale } from "@/lib/locale";
 import { buildChunkRows } from "./document-chunks";
+import { usesMockEmbedding } from "./embeddings";
+import { consumeDocumentEmbedding } from "./rate-limit";
 
 /**
  * Data-access layer. Every function takes the clinicId from the server-side session
@@ -678,9 +680,19 @@ export async function getClinicDocument(clinicId: string, documentId: string) {
  * never sees a document with half of its old chunks or none.
  */
 export async function saveClinicDocument(clinicId: string, v: DocumentValues, documentId?: string) {
-  if (documentId) await getClinicDocument(clinicId, documentId);
-  else await checkQuota(clinicDocuments, clinicId, QUOTAS.documents);
+  const current = documentId ? await getClinicDocument(clinicId, documentId) : null;
+  if (!current) await checkQuota(clinicDocuments, clinicId, QUOTAS.documents);
   const id = documentId ?? crypto.randomUUID();
+  // Same title and text: the chunks and their embeddings are still right, so only the language changes.
+  if (current && current.title === v.title && current.body === v.body) {
+    await db
+      .update(clinicDocuments)
+      .set({ locale: v.locale, updatedAt: new Date() })
+      .where(and(eq(clinicDocuments.clinicId, clinicId), eq(clinicDocuments.id, id)));
+    return { id, chunks: null };
+  }
+  // A real provider is a paid call: capped per clinic and per day (the mock is free).
+  if (!usesMockEmbedding() && !(await consumeDocumentEmbedding(clinicId))) throw new RuleError("errors.embeddingLimit");
   let rows: Awaited<ReturnType<typeof buildChunkRows>>;
   try {
     rows = await buildChunkRows({ id, clinicId, title: v.title, body: v.body });
@@ -690,11 +702,13 @@ export async function saveClinicDocument(clinicId: string, v: DocumentValues, do
     throw new RuleError("errors.embedding");
   }
   return db.transaction(async (tx) => {
-    if (documentId) {
-      await tx
+    if (current) {
+      const updated = await tx
         .update(clinicDocuments)
         .set({ ...v, updatedAt: new Date() })
-        .where(and(eq(clinicDocuments.clinicId, clinicId), eq(clinicDocuments.id, id)));
+        .where(and(eq(clinicDocuments.clinicId, clinicId), eq(clinicDocuments.id, id)))
+        .returning({ id: clinicDocuments.id });
+      if (updated.length === 0) throw new NotFoundError("document"); // deleted meanwhile
       await tx
         .delete(clinicDocumentChunks)
         .where(and(eq(clinicDocumentChunks.clinicId, clinicId), eq(clinicDocumentChunks.documentId, id)));

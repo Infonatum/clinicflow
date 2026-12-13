@@ -137,6 +137,9 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   (`src/actions/mock-checkout.ts`) have their own limits.
 - "Generate now" on AI reports counts against `LIMITS.aiReportsPerClinic`, the writes limit and the assistant caps
   (`consumeAiReport`); the cron counts against the global daily cap.
+- Saving a policy document with a real embedding provider (Voyage) is a paid call: `saveClinicDocument` counts it
+  against `LIMITS.documentEmbedsPerClinic` and `documentEmbedsGlobalPerDay` (`consumeDocumentEmbedding`), and does
+  not re-embed when the title and text are unchanged. The mock embedding is free and only the writes limit applies.
 - Assistant caps: a global daily cap (`ASSISTANT_DAILY_CAP`, default 300), demo caps per day and per IP, a
   per-clinic hourly cap, and per-question token limits in `assistant/config.py`. A collection agent run counts
   against `reminderRunsPerClinic` and then as one assistant question (`consumeReminderRun`). Add new paid or public

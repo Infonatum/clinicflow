@@ -298,7 +298,9 @@
     "notFound": "Não encontrado.",
     "generic": "Algo deu errado. Tente de novo.",
     "clinicName": "Use de 2 a 120 caracteres.",
-    "embedding": "Não foi possível indexar o documento agora. Nada foi salvo; tente de novo em instantes."
+    "embedding": "Não foi possível indexar o documento agora. Nada foi salvo; tente de novo em instantes.",
+    "embeddingLimit": "Muitos documentos salvos por agora. Tente de novo em uma hora.",
+    "invalidText": "Este texto tem caracteres que não podem ser salvos."
   },
   "mockCheckout": {
     "banner": "Checkout simulado (demonstração). O Stripe não está conectado e nenhum dinheiro é movimentado.",
