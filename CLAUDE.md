@@ -31,6 +31,10 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 - Nav has four entries: Overview (`/dashboard`), Patients, Reports, Settings. Transactions are recorded on the
   Overview; Reports (daily summary, monthly, yearly) are read-only. `/cash`, `/charges` and `/assistant` only
   redirect to the Overview, so keep old links working rather than adding pages back.
+- Payment reminders (`/collections`, collection agent) open from the Overview's outstanding charges, not from the
+  nav. The agent only drafts (`assistant/reminders.py`, mock in `assistant/mock_reminders.py`); the app stores
+  drafts in `collection_reminders`, and a person edits, sends or dismisses each one (`src/actions/reminders.ts`).
+  There is no email or messaging provider: "send" only records the decision. Do not add one without asking.
 - Ask AI opens from a floating launcher (`AssistantLauncher.tsx`, anchor `#ask-ai`) on every app page.
 - The AI monthly report (`assistant/report.py`, mock `assistant/mock_report.py`) shows on the Overview and in the
   Reports "AI Summary" tab (`?period=ai`), labeled AI-generated, with "Generate now" (`src/actions/ai-report.ts`).
@@ -66,13 +70,15 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 - Every data access goes through `src/server/data.ts` and takes `clinicId` from the session
   (`requireSession()`), never from the request body. Add a case to `tests/tenancy.test.ts` for any new query
   (clinic B must not read, edit or charge clinic A's rows).
-- New inserts call `checkQuota` (`QUOTAS` in `data.ts`: patients, charges, entries per clinic), and every write
+- New inserts call `checkQuota` (`QUOTAS` in `data.ts`: patients, charges, entries, reminders per clinic), and every write
   server action is rate-limited per clinic (`LIMITS.writesPerClinic`).
 - Server actions return `ActionResult` from `src/actions/result.ts` and validate input with zod
   (`src/lib/validation.ts`).
 - The assistant never writes. Its tools are in `assistant/tools.py`, always filtered by the `clinic_id`
   from the signed token; the model never sees or chooses the clinic. Figures in answers must come from
-  tool outputs (`agent.py` verifies them). New tools follow the `add-assistant-tool` skill, new evals `add-eval-case`.
+  tool outputs (`agent.py` verifies them). The collection agent follows the same rules: the model writes only the
+  message text, every amount in it must match that patient's tool output (`check_draft` in `reminders.py`), and
+  `saveReminderDrafts` in `data.ts` checks the figures against the charges again before storing a draft. New tools follow the `add-assistant-tool` skill, new evals `add-eval-case`.
 - No appointments or clinical data: this app models only the financial and administrative side.
 
 ## Demo sandbox
@@ -93,7 +99,8 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 - "Generate now" on AI reports counts against `LIMITS.aiReportsPerClinic`, the writes limit and the assistant caps
   (`consumeAiReport`); the cron counts against the global daily cap.
 - Assistant caps: a global daily cap (`ASSISTANT_DAILY_CAP`, default 300), demo caps per day and per IP, a
-  per-clinic hourly cap, and per-question token limits in `assistant/config.py`. Add new paid or public
+  per-clinic hourly cap, and per-question token limits in `assistant/config.py`. A collection agent run counts
+  against `reminderRunsPerClinic` and then as one assistant question (`consumeReminderRun`). Add new paid or public
   entry points to these limits, with a test in `tests/rate-limit.test.ts` or `tests/quota.test.ts`.
 
 ## Security rules (non-negotiable)

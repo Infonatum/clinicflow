@@ -1,3 +1,5 @@
+import { Sparkles } from "lucide-react";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { AiReportCard } from "@/components/AiReportCard";
 import { CashBook } from "@/components/CashBook";
@@ -61,7 +63,14 @@ export default async function Dashboard() {
               {t("charges.subtitle")} {t("charges.totalOpen")}: {f.money(totalOpen)}
             </p>
           </div>
-          <NewChargeButton patients={options.patients} today={today} />
+          <div className="flex flex-wrap gap-2">
+            {overdue > 0 && (
+              <Link href="/collections" className="btn-secondary">
+                <Sparkles className="size-4" aria-hidden /> {t("collections.open")}
+              </Link>
+            )}
+            <NewChargeButton patients={options.patients} today={today} />
+          </div>
         </div>
         {open.length === 0 ? (
           <Empty>{t("charges.noneOpen")}</Empty>
