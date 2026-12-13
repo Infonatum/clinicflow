@@ -30,7 +30,9 @@ and shows where every number came from.
 - **Ask AI** opens from a floating button on every page: questions in plain language ("Which patients have outstanding balances?",
   "How did October compare with September?"). Answers are structured JSON rendered as text, figures and a
   table; each figure names the tool and arguments it came from and is checked against the tool output.
-  The assistant is read-only and scoped to the logged-in clinic.
+  The assistant is read-only and scoped to the logged-in clinic. Without an Anthropic key, a **scripted mock
+  model** (`assistant/mock_model.py`) stands in for Claude: it picks a tool from keywords, the real tool runs on
+  the clinic's data, and the answer is built only from that result. The UI labels these answers as demo answers.
 - **English (US) by default, Portuguese optional.** Language also sets currency (USD/BRL), time zone (UTC /
   America/Sao_Paulo), payment methods, phone format and the CPF tax id field.
 
@@ -155,7 +157,8 @@ All names are in [`.env.example`](.env.example); values never go in the reposito
 | `SIGNUP_ENABLED`                             | no       | `false` closes public sign-up; the demo keeps working                   |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | no       | Stripe **test** key + webhook secret (live keys rejected); unset = mock |
 | `STRIPE_MOCK`                                | no       | `false` turns the simulated checkout off when no Stripe key is set      |
-| `ANTHROPIC_API_KEY`                          | yes      | Claude API key for the assistant                                        |
+| `ANTHROPIC_API_KEY`                          | no       | Claude API key for the assistant; unset = scripted mock model           |
+| `ASSISTANT_MOCK`                             | no       | `false` turns the mock model off when no Anthropic key is set           |
 | `ASSISTANT_MODEL`                            | no       | Defaults to `claude-opus-5-5`                                           |
 | `ASSISTANT_DAILY_CAP`                        | no       | Assistant questions per day across all clinics (default 300)            |
 | `ASSISTANT_TOKEN_SECRET`                     | yes      | Signs the short-lived token from Next.js to the assistant               |
@@ -168,8 +171,8 @@ All names are in [`.env.example`](.env.example); values never go in the reposito
 2. Add a Neon database from the project's Storage tab; it sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
 3. Set the other variables from `.env.example` for Production (and Preview if you use it): `BETTER_AUTH_SECRET`,
    `DEMO_USER_PASSWORD`, `ASSISTANT_TOKEN_SECRET`, `CRON_SECRET`,
-   `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`, `ANTHROPIC_API_KEY`. Optional: `SIGNUP_ENABLED=false`,
-   `ASSISTANT_DAILY_CAP`, `ASSISTANT_MODEL`, and `STRIPE_SECRET_KEY` (test key) with `STRIPE_WEBHOOK_SECRET`
+   `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`. Optional: `SIGNUP_ENABLED=false`, `ASSISTANT_DAILY_CAP`,
+   `ASSISTANT_MODEL`, `ANTHROPIC_API_KEY` (without it, Ask AI uses the scripted mock model), and `STRIPE_SECRET_KEY` (test key) with `STRIPE_WEBHOOK_SECRET`
    (without them, payment links open the simulated checkout).
 4. `BETTER_AUTH_URL` is optional on Vercel: the app uses the system URL variables. Redeploy, then run the
    `reset-demo` cron once from Settings → Cron Jobs to create the template demo clinics.
@@ -200,7 +203,9 @@ Actions are pinned by commit SHA and the workflow token is read-only. Dependabot
 (monthly totals, comparisons, pending charges, a patient's balance, out-of-scope and write requests).
 Expected answers are computed from the database with SQL, never typed by hand. Each case checks the figures,
 the tools used, and that the database is unchanged. The suite must pass 100%. It runs as a manual GitHub Actions
-workflow (`evals.yml`), since it calls the paid API.
+workflow (`evals.yml`), since it calls the paid API. The evals always need a real key: the mock model only
+proves the plumbing (routing, real tools, figure verification, UI), not the quality of Claude's answers, so it is
+tested by unit tests (`assistant/tests/test_mock_model.py`) instead.
 
 ## Data and security
 

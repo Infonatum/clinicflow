@@ -12,6 +12,9 @@ class Settings:
     max_tokens: int = 16000  # per model call (thinking counts against it)
     # Cost cap for one question: no new model call starts once the question has used this many output tokens.
     max_output_tokens_per_question: int = 24000
+    # No ANTHROPIC_API_KEY: answer with the scripted model in mock_model.py (ASSISTANT_MOCK=false turns it off).
+    mock: bool = False
+    available: bool = True
 
 
 def readonly_database_url(env: dict[str, str]) -> str:
@@ -31,9 +34,19 @@ def readonly_database_url(env: dict[str, str]) -> str:
     return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
 
 
+def model_mode(env: dict[str, str]) -> str:
+    """ "anthropic" with a key (a real key always wins), else "mock", or "off" when ASSISTANT_MOCK=false."""
+    if env.get("ANTHROPIC_API_KEY"):
+        return "anthropic"
+    return "off" if env.get("ASSISTANT_MOCK", "").lower() == "false" else "mock"
+
+
 def load_settings() -> Settings:
+    mode = model_mode(dict(os.environ))
     return Settings(
         database_url=readonly_database_url(dict(os.environ)),
         token_secret=os.environ.get("ASSISTANT_TOKEN_SECRET", ""),
         model=os.environ.get("ASSISTANT_MODEL", "claude-opus-5-5"),
+        mock=mode == "mock",
+        available=mode != "off",
     )

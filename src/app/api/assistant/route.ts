@@ -25,8 +25,9 @@ export async function POST(req: Request) {
 
   const secret = process.env.ASSISTANT_TOKEN_SECRET;
   const base = process.env.ASSISTANT_URL ?? siteUrl();
-  if (!secret || !base || !process.env.ANTHROPIC_API_KEY)
-    return NextResponse.json({ error: "assistant.unavailable" }, { status: 503 });
+  // Without ANTHROPIC_API_KEY the Python service answers with its scripted mock model, unless it is turned off.
+  const modelOff = !process.env.ANTHROPIC_API_KEY && process.env.ASSISTANT_MOCK?.toLowerCase() === "false";
+  if (!secret || !base || modelOff) return NextResponse.json({ error: "assistant.unavailable" }, { status: 503 });
 
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "errors.required" }, { status: 400 });
