@@ -11,6 +11,13 @@ describe("content security policy", () => {
       expect(csp).toContain(d);
   });
 
+  it("allows Turnstile's frame only when the captcha is on", () => {
+    expect(contentSecurityPolicy("n", false)).toContain("frame-src 'none'");
+    const csp = contentSecurityPolicy("n", false, true);
+    expect(csp).toContain("frame-src https://challenges.cloudflare.com");
+    expect(csp).toContain("script-src 'self' 'nonce-n' 'strict-dynamic'");
+  });
+
   it("allows eval only in development (React debugging)", () => {
     expect(contentSecurityPolicy("n", true)).toContain("'unsafe-eval'");
   });

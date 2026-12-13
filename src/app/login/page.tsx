@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { DemoButton, LoginForm } from "@/components/AuthForms";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
+import { signupEnabled } from "@/lib/signup";
 
 export default async function LoginPage() {
   const t = await getTranslations();
@@ -15,7 +16,7 @@ export default async function LoginPage() {
       </div>
       <div className="card">
         <h1 className="mb-4 text-xl font-bold">{t("auth.loginTitle")}</h1>
-        <LoginForm />
+        <LoginForm demoOnly={!signupEnabled()} />
         <p className="mt-4 text-sm text-zinc-500">
           {t("auth.noAccount")}{" "}
           <Link className="font-semibold text-brand-700" href="/signup">

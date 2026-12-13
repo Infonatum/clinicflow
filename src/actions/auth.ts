@@ -6,8 +6,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { currentLocale } from "@/i18n/server";
 import { auth, requireSession } from "@/lib/auth";
+import { TURNSTILE_FIELD } from "@/lib/captcha";
 import { signupEnabled } from "@/lib/signup";
 import { passwordProblem } from "@/lib/validation";
+import { verifyCaptcha } from "@/server/captcha";
 import { clientIp } from "@/server/client-ip";
 import { createSandbox, isReservedDemoEmail, SandboxError } from "@/server/demo-sandbox";
 import { hitAll, LIMITS } from "@/server/rate-limit";
@@ -28,6 +30,8 @@ function authError(e: unknown): ActionResult {
 const loginSchema = z.object({ email: z.email().max(254), password: z.string().min(1).max(128) });
 
 export async function login(_: ActionResult, form: FormData): Promise<ActionResult> {
+  // Demo-only deployment: the form never calls this, and a direct call touches nothing.
+  if (!signupEnabled()) return { ok: false, error: "auth.demoOnly" };
   const parsed = loginSchema.safeParse({
     email: str(form, "email").trim().toLowerCase(),
     password: str(form, "password"),
@@ -50,7 +54,7 @@ export async function login(_: ActionResult, form: FormData): Promise<ActionResu
 }
 
 export async function signup(_: ActionResult, form: FormData): Promise<ActionResult> {
-  if (!signupEnabled()) return { ok: false, error: "auth.signupClosed" };
+  if (!signupEnabled()) return { ok: false, error: "auth.demoOnly" };
   const name = str(form, "name").trim().replace(/\s+/g, " ");
   const email = str(form, "email").trim().toLowerCase();
   const password = str(form, "password");
@@ -62,11 +66,13 @@ export async function signup(_: ActionResult, form: FormData): Promise<ActionRes
   if (isReservedDemoEmail(email)) fieldErrors.email = "auth.emailTaken";
   if (Object.keys(fieldErrors).length) return { ok: false, fieldErrors };
   const h = await headers();
+  const ip = clientIp(h);
   const allowed = await hitAll([
-    [["signup-ip", clientIp(h)], LIMITS.signupPerIp],
+    [["signup-ip", ip], LIMITS.signupPerIp],
     [["signup-global"], LIMITS.signupGlobal],
   ]);
   if (!allowed) return TOO_MANY;
+  if (!(await verifyCaptcha(str(form, TURNSTILE_FIELD), ip))) return { ok: false, error: "auth.captchaFailed" };
   try {
     await auth.api.signUpEmail({ body: { name, email, password }, headers: h });
   } catch (e) {

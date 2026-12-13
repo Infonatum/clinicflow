@@ -8,8 +8,12 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 
 - Next.js 16 App Router, React 19, strict TypeScript, Tailwind 4, next-intl (cookie `cf_locale`, no locale routes).
 - Postgres with Drizzle ORM (`src/db/schema.ts`, migrations in `db/migrations`).
-- Better Auth 1.7.30, email and password only, no plugins except `nextCookies`. `SIGNUP_ENABLED=false` closes
-  public sign-up (`src/lib/signup.ts`); the demo keeps working.
+- Better Auth 1.7.30, email and password only, no plugins except `nextCookies`. Real sign-up and log-in are on only
+  with `SIGNUP_ENABLED=true` (`src/lib/signup.ts`). Otherwise (the default) the deployment is demo-only: the login and
+  sign-up forms submit nothing and open a notice with "Enter the demo", the server actions refuse, and
+  `/api/auth/sign-in/email` and `/sign-up` are closed. With sign-up on, a Cloudflare Turnstile captcha
+  (`src/lib/captcha.ts`, verified in `src/server/captcha.ts`, no npm package) guards it and fails closed in
+  production without `TURNSTILE_SECRET_KEY`; in demo-only mode a placeholder stands in for it.
 - Stripe Checkout in test mode only (`sk_test_`/`rk_test_` keys are enforced). Without `STRIPE_SECRET_KEY`, payment
   links open a simulated checkout (`src/lib/mock-checkout.ts`, `/pay/mock/[session]`) that settles the charge through
   `recordStripePayment`, like the webhook; `STRIPE_MOCK=false` turns it off. A real key always disables the mock.
@@ -91,7 +95,8 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   and record it in `docs/dependencies.md`.
 - Stripe stays in test mode; webhooks are verified and deduplicated by event id.
 - Pages get a nonce-based Content-Security-Policy from `src/proxy.ts` (tested in `tests/csp.test.ts`). No inline
-  scripts or styles without the nonce, no third-party origins; other security headers are in `next.config.ts`.
+  scripts or styles without the nonce, no third-party origins except
+  Turnstile's frame (`https://challenges.cloudflare.com`), allowed only on `/signup` when the captcha is on; other security headers are in `next.config.ts`.
 - CI (`.github/workflows/ci.yml`) has three jobs that must pass: `web`, `assistant` and `security`
   (`npm audit --audit-level=low`, `pip-audit`, bandit, gitleaks over the full history, allowlist in
   `.gitleaks.toml`). Evals run in a separate manual workflow.

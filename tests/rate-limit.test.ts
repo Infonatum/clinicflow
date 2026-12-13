@@ -67,10 +67,12 @@ describe.skipIf(!process.env.DATABASE_URL)("assistant caps", () => {
 });
 
 describe("signup switch", () => {
-  it("is open unless SIGNUP_ENABLED is false", async () => {
+  it("is closed unless SIGNUP_ENABLED is true", async () => {
     const { signupEnabled } = await import("@/lib/signup");
-    expect(signupEnabled({})).toBe(true);
-    expect(signupEnabled({ SIGNUP_ENABLED: "true" })).toBe(true);
+    expect(signupEnabled({})).toBe(false);
+    expect(signupEnabled({ SIGNUP_ENABLED: "" })).toBe(false);
     expect(signupEnabled({ SIGNUP_ENABLED: "False" })).toBe(false);
+    expect(signupEnabled({ SIGNUP_ENABLED: "yes" })).toBe(false);
+    expect(signupEnabled({ SIGNUP_ENABLED: " True " })).toBe(true);
   });
 });

@@ -12,8 +12,11 @@ and shows where every number came from.
 - **Try the demo** gives you a private copy of a fictitious clinic with two years of data (Infonatum Clinic in
   English, Clínica Infonatum in Portuguese). Your copy is deleted after two hours, so whatever you change, the next
   visitor starts clean.
-- **Clinic accounts:** email sign-up; each account gets its own clinic, fully isolated from the others. The
-  deployment can close sign-up with `SIGNUP_ENABLED=false` and keep the demo open.
+- **Clinic accounts:** email sign-up and log-in with Better Auth; each account gets its own clinic, fully isolated
+  from the others, and sign-up is protected by a Cloudflare Turnstile captcha checked on the server. The public
+  deployment is **demo-only** by default: the login and sign-up screens stay visible, but submitting them sends
+  nothing and opens a notice with an "Enter the demo" button, and the captcha is a placeholder that explains it only
+  runs in the official version. `SIGNUP_ENABLED=true` turns the real flow back on.
 - **Four sections:** Overview, Patients, Reports and Settings.
 - **Overview:** today's and this month's income, the month's net, open and overdue charges; today's entries, where
   you record payments and expenses; and the outstanding charges, where you add a new one.
@@ -80,6 +83,7 @@ flowchart LR
   | Assistant (demo)     | 10 questions per hour per IP, 100 per day                                      |
   | Assistant (accounts) | 30 questions per hour per clinic                                               |
   | Assistant (everyone) | `ASSISTANT_DAILY_CAP` per day (default 300), capped output tokens per question |
+
 - **Model.** `claude-opus-5-5` with server-side refusal fallbacks, strict tool schemas and structured outputs.
 
 ## Stack
@@ -145,24 +149,25 @@ Generate local secrets with `openssl rand -base64 32` (`BETTER_AUTH_SECRET`, `AS
 
 All names are in [`.env.example`](.env.example); values never go in the repository.
 
-| Variable                                     | Required | Purpose                                                                 |
-| -------------------------------------------- | -------- | ----------------------------------------------------------------------- |
-| `DATABASE_URL`                               | yes      | Postgres connection (pooled on Neon)                                    |
-| `DATABASE_URL_UNPOOLED`                      | no       | Direct connection for migrations (set by the Neon integration)          |
-| `DATABASE_URL_READONLY`                      | one of   | Full URL of the assistant's read-only role...                           |
-| `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`    | one of   | ...or the role and a 24+ character password: migrations create the role |
-| `BETTER_AUTH_SECRET`                         | yes      | Session signing secret                                                  |
-| `BETTER_AUTH_URL`                            | local    | Public URL; detected automatically on Vercel                            |
-| `DEMO_USER_PASSWORD`                         | yes      | Password of the template demo accounts (seed and cron)                  |
-| `SIGNUP_ENABLED`                             | no       | `false` closes public sign-up; the demo keeps working                   |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | no       | Stripe **test** key + webhook secret (live keys rejected); unset = mock |
-| `STRIPE_MOCK`                                | no       | `false` turns the simulated checkout off when no Stripe key is set      |
-| `ANTHROPIC_API_KEY`                          | no       | Claude API key for the assistant; unset = scripted mock model           |
-| `ASSISTANT_MOCK`                             | no       | `false` turns the mock model off when no Anthropic key is set           |
-| `ASSISTANT_MODEL`                            | no       | Defaults to `claude-opus-5-5`                                           |
-| `ASSISTANT_DAILY_CAP`                        | no       | Assistant questions per day across all clinics (default 300)            |
-| `ASSISTANT_TOKEN_SECRET`                     | yes      | Signs the short-lived token from Next.js to the assistant               |
-| `CRON_SECRET`                                | yes      | Bearer secret of the daily `reset-demo` cron                            |
+| Variable                                     | Required     | Purpose                                                                 |
+| -------------------------------------------- | ------------ | ----------------------------------------------------------------------- |
+| `DATABASE_URL`                               | yes          | Postgres connection (pooled on Neon)                                    |
+| `DATABASE_URL_UNPOOLED`                      | no           | Direct connection for migrations (set by the Neon integration)          |
+| `DATABASE_URL_READONLY`                      | one of       | Full URL of the assistant's read-only role...                           |
+| `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`    | one of       | ...or the role and a 24+ character password: migrations create the role |
+| `BETTER_AUTH_SECRET`                         | yes          | Session signing secret                                                  |
+| `BETTER_AUTH_URL`                            | local        | Public URL; detected automatically on Vercel                            |
+| `DEMO_USER_PASSWORD`                         | yes          | Password of the template demo accounts (seed and cron)                  |
+| `SIGNUP_ENABLED`                             | no           | `true` turns on real sign-up and log-in; unset = demo-only placeholders |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | with sign-up | Cloudflare Turnstile keys; required in production when sign-up is on    |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | no           | Stripe **test** key + webhook secret (live keys rejected); unset = mock |
+| `STRIPE_MOCK`                                | no           | `false` turns the simulated checkout off when no Stripe key is set      |
+| `ANTHROPIC_API_KEY`                          | no           | Claude API key for the assistant; unset = scripted mock model           |
+| `ASSISTANT_MOCK`                             | no           | `false` turns the mock model off when no Anthropic key is set           |
+| `ASSISTANT_MODEL`                            | no           | Defaults to `claude-opus-5-5`                                           |
+| `ASSISTANT_DAILY_CAP`                        | no           | Assistant questions per day across all clinics (default 300)            |
+| `ASSISTANT_TOKEN_SECRET`                     | yes          | Signs the short-lived token from Next.js to the assistant               |
+| `CRON_SECRET`                                | yes          | Bearer secret of the daily `reset-demo` cron                            |
 
 ## Deploy to Vercel
 
@@ -171,7 +176,8 @@ All names are in [`.env.example`](.env.example); values never go in the reposito
 2. Add a Neon database from the project's Storage tab; it sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
 3. Set the other variables from `.env.example` for Production (and Preview if you use it): `BETTER_AUTH_SECRET`,
    `DEMO_USER_PASSWORD`, `ASSISTANT_TOKEN_SECRET`, `CRON_SECRET`,
-   `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`. Optional: `SIGNUP_ENABLED=false`, `ASSISTANT_DAILY_CAP`,
+   `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`. Optional: `SIGNUP_ENABLED=true` with `TURNSTILE_SITE_KEY` and
+   `TURNSTILE_SECRET_KEY` (real accounts; without it the site is demo-only), `ASSISTANT_DAILY_CAP`,
    `ASSISTANT_MODEL`, `ANTHROPIC_API_KEY` (without it, Ask AI uses the scripted mock model), and `STRIPE_SECRET_KEY` (test key) with `STRIPE_WEBHOOK_SECRET`
    (without them, payment links open the simulated checkout).
 4. `BETTER_AUTH_URL` is optional on Vercel: the app uses the system URL variables. Redeploy, then run the
@@ -215,7 +221,7 @@ tested by unit tests (`assistant/tests/test_mock_model.py`) instead.
   nonce-based Content-Security-Policy (`src/proxy.ts`).
 - Abuse limits for the public demo: rate limits on sign-in, sign-up, demo sign-in, password change and
   every write (`src/server/rate-limit.ts`; Better Auth does not limit server-side `auth.api` calls), row
-  quotas per clinic, and daily and per-question caps on the assistant. `SIGNUP_ENABLED=false` closes sign-up.
+  quotas per clinic, and daily and per-question caps on the assistant. Sign-up is off unless `SIGNUP_ENABLED=true`, and then needs the Turnstile captcha.
 - "Try the demo" gives each visitor a private copy of the demo clinic (`src/server/demo-sandbox.ts`),
   deleted after two hours, so no visitor can change what the next one sees.
 - CI `security` job: `npm audit`, `pip-audit`, bandit and a gitleaks scan of the whole git history.

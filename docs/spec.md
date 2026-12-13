@@ -10,7 +10,8 @@ payments (Pix, card, cash, Stripe), the daily cash book and monthly/yearly repor
 answers questions about the clinic's finances with numbers it can prove.
 
 - Public, usable by anyone: a **"Try the demo"** button logs into a seeded demo clinic without sign-up.
-- Open sign-up with email + password creates a new, empty clinic.
+- Sign-up with email + password creates a new, empty clinic (only with `SIGNUP_ENABLED=true`; by default the public
+  deployment is demo-only and the login and sign-up screens are placeholders that point to the demo).
 - **No calendar, appointments, services, health records or messaging** (out of scope, see extraction §5).
 
 ### 1.1 Goals (definition of done)

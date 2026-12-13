@@ -43,7 +43,16 @@
     "tooMany": "Too many attempts. Please wait a minute and try again.",
     "demoUnavailable": "The demo is not available right now.",
     "demoBusy": "The demo is busy right now. Please try again in a few minutes.",
-    "signupClosed": "New accounts are closed for now. Try the demo instead."
+    "demoOnly": "This is a portfolio demo: sign-up and log-in are turned off. Try the demo instead.",
+    "demoOnlyTitle": "This is a portfolio demo",
+    "demoOnlyBody": "Sign-up and log-in are turned off here, so nothing you typed was sent or saved.",
+    "demoOnlyBody2": "Enter the demo to explore a private clinic already filled with fictitious data. It is yours alone and is deleted after two hours.",
+    "demoOnlyEnter": "Enter the demo",
+    "demoOnlyClose": "Close",
+    "captchaLabel": "Verify you are human",
+    "captchaDemoNote": "The captcha only runs in the official version. In this demo nothing is submitted, so there is nothing to protect.",
+    "captchaFailed": "We could not confirm you are human. Please complete the check and try again.",
+    "captchaUnavailable": "The human check could not load. Reload the page and try again."
   },
   "common": {
     "save": "Save",
