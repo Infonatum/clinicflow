@@ -103,7 +103,9 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   from the signed token; the model never sees or chooses the clinic. Figures in answers must come from
   tool outputs (`agent.py` verifies them). The collection agent follows the same rules: the model writes only the
   message text, every amount in it must match that patient's tool output (`check_draft` in `reminders.py`), and
-  `saveReminderDrafts` in `data.ts` checks the figures against the charges again before storing a draft. New tools follow the `add-assistant-tool` skill, new evals `add-eval-case`.
+  `saveReminderDrafts` in `data.ts` checks the figures against the charges again before storing a draft. Policy
+  answers cite passages in `sources` (title and `chunk_id`); `verify_sources` in `agent.py` keeps only chunks returned
+  by `search_clinic_docs` in the same run, with their real title. Amounts quoted from documents never go in `figures`. New tools follow the `add-assistant-tool` skill, new evals `add-eval-case`.
 - No appointments or clinical data: this app models only the financial and administrative side.
 
 ## Demo sandbox
