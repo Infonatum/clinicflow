@@ -81,6 +81,15 @@ flowchart LR
   the model. The database role can only `SELECT` from `clinics`, `patients`, `charges` and `cash_entries`, inside
   a read-only transaction with a statement timeout. Figures the model reports must match a tool output
   (or a sum or difference of two); otherwise the answer is retried once and then flagged as unverified.
+- **Cost: prompt caching and model routing.** Each loop (questions, monthly report, collection agent) sends a fixed
+  system block with a cache breakpoint, then a short context block (date, language, currency, month, clinic name),
+  and caches each tool-loop round (`assistant/caching.py`). A rule-based router (`assistant/router.py`) sends
+  single-lookup questions to Claude Haiku 5.5 and the rest to Claude Opus 5.5; an answer that fails verification
+  is answered again by the main model within the same caps. Every run returns cache usage, the model, the route
+  and a cost estimate from one dated price table (`assistant/pricing.py`), stored in `assistant_requests` and
+  `ai_reports`. The demo has no API key, so the before/after numbers in
+  [docs/assistant-cost.md](docs/assistant-cost.md) are **estimates from an offline simulation on fictitious demo
+  data**, not real usage or billing.
 - **Collection agent** (`assistant/reminders.py`, `POST /api/py/reminders`). It uses two of those tools
   (`list_pending_charges`, `get_patient_balance`) with the same token, role and caps, and only drafts. The model
   returns a patient id and a message, nothing else: the name, overdue total, charge count and oldest due date are
@@ -334,6 +343,7 @@ All names are in [`.env.example`](.env.example); values never go in the reposito
 npm run verify     # Biome, tsc, Vitest, i18n, dependency and docs checks
 npm run test:py    # assistant unit tests and read-only role tests
 npm run evals      # assistant evals: needs ANTHROPIC_API_KEY and DATABASE_URL_READONLY
+npm run cost:simulate  # offline cost SIMULATION of caching and routing: no key, estimates only
 ```
 
 Vitest covers tenancy (clinic B cannot read, edit or charge clinic A's patients, charges, entries, lists or
@@ -342,7 +352,9 @@ captcha, the simulated checkout, the site URL, validation, finance math, the rem
 against the charges, one decision per draft, the 7-day cooldown, clinic B cannot draft for or decide clinic A's
 reminders), and that every message key used in `src` exists in both languages. pytest covers the assistant tools, the read-only role, the mock model, the monthly
 report agent (month window, the report endpoint, flagged invented figures, and the mock report on the demo data)
-and the collection agent's grounding checks.
+and the collection agent's grounding checks, the router's decisions and escalation within the caps, the prompt
+layout (the cached prefix holds no date, language, currency or clinic), the price table and the cost simulation's
+cache model.
 Database tests run when `DATABASE_URL` is set.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs three jobs on every pull request and on `main`:
