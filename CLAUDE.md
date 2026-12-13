@@ -21,6 +21,12 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   Claude tool loop with structured JSON output, read-only Postgres role. Without `ANTHROPIC_API_KEY` the loop runs a
   scripted mock model (`assistant/mock_model.py`) over the same tools, labeled in the UI; `ASSISTANT_MOCK=false`
   turns it off. A real key always disables the mock. Evals still need a real key: never point them at the mock.
+- Cost: every model loop caches a fixed system block plus each tool round (`assistant/caching.py`; per-request
+  values go in the second, context block, never in the fixed one). `assistant/router.py` routes single lookups to
+  `ASSISTANT_MODEL_SIMPLE` (Claude Haiku 5.5) and the rest to `ASSISTANT_MODEL`, escalating unverified answers
+  within the same caps; `ASSISTANT_ROUTING=off` disables it, and the mock never routes. `assistant/pricing.py` is
+  the only price table (dated; update the date when prices change). `npm run cost:simulate` is an offline,
+  mock-based simulation: label its numbers as estimates on demo data, never as real usage (`docs/assistant-cost.md`).
 - Vercel: the build runs `db:migrate` first; a daily cron (`/api/cron/reset-demo`, Bearer `CRON_SECRET`) reseeds
   the template demo clinics, deletes expired sandboxes and prunes rate-limit rows. A second daily cron
   (`/api/cron/monthly-reports`, an hour later) writes last month's AI report (`src/server/ai-report.ts`). Hobby
@@ -58,6 +64,7 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 | Migrations              | `npm run db:generate` then `npm run db:migrate`                                                |
 | Demo data               | `npm run db:seed` (`SEED_REFERENCE_DATE=2026-12-10` for evals)                                 |
 | Assistant evals         | `npm run evals` (needs `ANTHROPIC_API_KEY` and `DATABASE_URL_READONLY`; must pass 100%)        |
+| Cost simulation         | `npm run cost:simulate` (no key; mock model, estimated tokens; results in `.eval-runs/`)       |
 
 ## Conventions
 
