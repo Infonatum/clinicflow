@@ -9,21 +9,28 @@ and shows where every number came from.
 
 ## What it does
 
-- **Try the demo** logs you into a fictitious clinic with two years of data. It resets every 24 hours.
-- **Clinic accounts:** open email sign-up; each account gets its own clinic, fully isolated from the others.
+- **Try the demo** gives you a private copy of a fictitious clinic with two years of data (Infonatum Clinic in
+  English, Clínica Infonatum in Portuguese). Your copy is deleted after two hours, so whatever you change, the next
+  visitor starts clean.
+- **Clinic accounts:** email sign-up; each account gets its own clinic, fully isolated from the others. The
+  deployment can close sign-up with `SIGNUP_ENABLED=false` and keep the demo open.
+- **Four sections:** Overview, Patients, Reports and Settings.
+- **Overview:** today's and this month's income, the month's net, open and overdue charges; today's entries, where
+  you record payments and expenses; and the outstanding charges, where you add a new one.
 - **Patients:** create, list, search, edit and archive (administrative data only, no health records).
 - **Payments and expenses** by credit/debit card, cash, check, ACH, Zelle / Venmo or HSA / FSA (Pix in Portuguese),
   linked to a patient when needed.
 - **Outstanding balances:** charges per patient that payments settle, with overdue flags.
-- **Daily summary, monthly and yearly reports**, printable.
+- **Reports:** daily summary, monthly and yearly reports, read-only and printable.
+- **Settings:** clinic name, language and password change.
 - **Stripe Checkout (test mode):** send a patient a payment link; the webhook records the payment in the
   daily summary and settles the charge.
-- **Ask AI:** questions in plain language ("Which patients have outstanding balances?",
+- **Ask AI** opens from a floating button on every page: questions in plain language ("Which patients have outstanding balances?",
   "How did October compare with September?"). Answers are structured JSON rendered as text, figures and a
   table; each figure names the tool and arguments it came from and is checked against the tool output.
   The assistant is read-only and scoped to the logged-in clinic.
-- **English by default, Portuguese optional.** Language also sets currency (USD/BRL), time zone (UTC /
-  America/Sao_Paulo), phone format and the CPF tax id field.
+- **English (US) by default, Portuguese optional.** Language also sets currency (USD/BRL), time zone (UTC /
+  America/Sao_Paulo), payment methods, phone format and the CPF tax id field.
 
 | Daily summary                                    | Yearly report                                        | Monthly report (Portuguese)                                             |
 | ------------------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -41,7 +48,7 @@ flowchart LR
   N -->|question + 60 s HMAC token<br/>clinic_id, locale, today| P[FastAPI assistant<br/>Vercel Python function]
   P -->|tool loop, JSON schema output| C[Claude API]
   P -->|read-only role, SELECT on 4 tables| A
-  V[Vercel cron, daily] -->|Bearer secret| N
+  V[Vercel cron, daily<br/>reseed templates, delete expired sandboxes] -->|Bearer secret| N
 ```
 
 - **Tenancy.** Every query goes through one data-access layer (`src/server/data.ts`) that takes the
@@ -53,14 +60,28 @@ flowchart LR
   the model. The database role can only `SELECT` from `clinics`, `patients`, `charges` and `cash_entries`, inside
   a read-only transaction with a statement timeout. Figures the model reports must match a tool output
   (or a sum or difference of two); otherwise the answer is retried once and then flagged as unverified.
-- **Limits.** Demo: 10 assistant questions per IP per hour and 50 per day. Accounts: 30 per hour.
-  Sign-in: 5 per minute, sign-up: 5 per hour.
+- **Demo sandbox.** The seeded demo clinics are templates that nobody signs into. "Try the demo" copies one into
+  a new clinic with `demo_expires_at` two hours ahead (at most 100 at once); deleting it cascades to its users,
+  sessions and rows.
+- **Limits** (`src/server/rate-limit.ts`, counted in Postgres):
+
+  | What                 | Limit                                                                          |
+  | -------------------- | ------------------------------------------------------------------------------ |
+  | Sign-in              | 10 per minute per IP, 5 per 15 minutes per email                               |
+  | Sign-up              | 5 per hour per IP, 50 per day in total                                         |
+  | Demo sign-in         | 5 per hour per IP                                                              |
+  | Password change      | 5 per 15 minutes per user                                                      |
+  | Writes               | 60 per minute per clinic; 10 payment links per 10 minutes                      |
+  | Rows per clinic      | 500 patients, 2,000 charges, 6,000 entries                                     |
+  | Assistant (demo)     | 10 questions per hour per IP, 100 per day                                      |
+  | Assistant (accounts) | 30 questions per hour per clinic                                               |
+  | Assistant (everyone) | `ASSISTANT_DAILY_CAP` per day (default 300), capped output tokens per question |
 - **Model.** `claude-opus-5-5` with server-side refusal fallbacks, strict tool schemas and structured outputs.
 
 ## Stack
 
 Next.js 16 · React 19 · TypeScript (strict) · Tailwind 4 · next-intl · Drizzle ORM · Postgres (Neon) ·
-Better Auth · Stripe · Python 3.12 · FastAPI · Anthropic SDK · Vitest · pytest · Biome · Ruff · Vercel.
+Better Auth 1.7.30 · Stripe · Python 3.12 · FastAPI · Anthropic SDK · Vitest · pytest · Biome · Ruff · Vercel.
 
 Every dependency is pinned to an exact, current, advisory-free version: see
 [docs/dependencies.md](docs/dependencies.md). CI runs `npm audit`, `pip-audit`, bandit and gitleaks in a `security` job; Dependabot is on.
@@ -78,6 +99,7 @@ The project followed a spec-driven flow, with a human review gate at each step:
 The repository carries its own AI harness, so the next Claude Code session starts with the same rules:
 
 - [`CLAUDE.md`](CLAUDE.md): stack, commands, conventions and non-negotiable security rules.
+- [`AGENTS.md`](AGENTS.md): points other coding agents (open AGENTS.md format) to the same rules.
 - **MCP server** [`mcp/clinicflow_demo_server.py`](mcp/clinicflow_demo_server.py) (registered in
   `.mcp.json`): read-only tools over the demo clinic, plus `run_assistant_tests` and `run_evals`.
 - **Hooks** ([`.claude/settings.json`](.claude/settings.json)): lint, typecheck, i18n check and tests run
@@ -114,6 +136,27 @@ Generate local secrets with `openssl rand -base64 32` (`BETTER_AUTH_SECRET`, `AS
 `CRON_SECRET`, `DEMO_USER_PASSWORD`). Stripe needs a **test** key; forward webhooks with
 `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
 
+### Environment variables
+
+All names are in [`.env.example`](.env.example); values never go in the repository.
+
+| Variable                                     | Required | Purpose                                                                 |
+| -------------------------------------------- | -------- | ----------------------------------------------------------------------- |
+| `DATABASE_URL`                               | yes      | Postgres connection (pooled on Neon)                                    |
+| `DATABASE_URL_UNPOOLED`                      | no       | Direct connection for migrations (set by the Neon integration)          |
+| `DATABASE_URL_READONLY`                      | one of   | Full URL of the assistant's read-only role...                           |
+| `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`    | one of   | ...or the role and a 24+ character password: migrations create the role |
+| `BETTER_AUTH_SECRET`                         | yes      | Session signing secret                                                  |
+| `BETTER_AUTH_URL`                            | local    | Public URL; detected automatically on Vercel                            |
+| `DEMO_USER_PASSWORD`                         | yes      | Password of the template demo accounts (seed and cron)                  |
+| `SIGNUP_ENABLED`                             | no       | `false` closes public sign-up; the demo keeps working                   |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | yes      | Stripe **test** key and webhook signing secret; live keys are rejected  |
+| `ANTHROPIC_API_KEY`                          | yes      | Claude API key for the assistant                                        |
+| `ASSISTANT_MODEL`                            | no       | Defaults to `claude-opus-5-5`                                           |
+| `ASSISTANT_DAILY_CAP`                        | no       | Assistant questions per day across all clinics (default 300)            |
+| `ASSISTANT_TOKEN_SECRET`                     | yes      | Signs the short-lived token from Next.js to the assistant               |
+| `CRON_SECRET`                                | yes      | Bearer secret of the daily `reset-demo` cron                            |
+
 ## Deploy to Vercel
 
 1. Import the repository in Vercel (framework preset: Next.js). The build runs `npm run db:migrate` before
@@ -122,24 +165,37 @@ Generate local secrets with `openssl rand -base64 32` (`BETTER_AUTH_SECRET`, `AS
 3. Set the other variables from `.env.example` for Production (and Preview if you use it): `BETTER_AUTH_SECRET`,
    `DEMO_USER_PASSWORD`, `ASSISTANT_TOKEN_SECRET`, `CRON_SECRET`,
    `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`, `STRIPE_SECRET_KEY` (test key), `STRIPE_WEBHOOK_SECRET`,
-   `ANTHROPIC_API_KEY`.
-4. `BETTER_AUTH_URL` is optional on Vercel: the app uses the system URL variables. Redeploy, then run the `reset-demo` cron once from Settings → Cron Jobs to create the demo clinic.
+   `ANTHROPIC_API_KEY`. Optional: `SIGNUP_ENABLED=false`, `ASSISTANT_DAILY_CAP`, `ASSISTANT_MODEL`.
+4. `BETTER_AUTH_URL` is optional on Vercel: the app uses the system URL variables. Redeploy, then run the
+   `reset-demo` cron once from Settings → Cron Jobs to create the template demo clinics.
 5. In Stripe (test mode), add a webhook to `https://<your-domain>/api/stripe/webhook` for
    `checkout.session.completed` and copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
 
-## Tests and evals
+## Tests, CI and evals
 
 ```bash
-npm run verify     # Biome, tsc, Vitest (incl. tenancy tests when DATABASE_URL is set), i18n check
+npm run verify     # Biome, tsc, Vitest, i18n check
 npm run test:py    # assistant unit tests and read-only role tests
 npm run evals      # assistant evals: needs ANTHROPIC_API_KEY and DATABASE_URL_READONLY
 ```
 
+Vitest covers tenancy (clinic B cannot read, edit or charge clinic A's patients, charges, entries, lists or
+reports), the demo sandbox, rate limits, row quotas, the CSP, the assistant token, validation and finance math.
+Database tests run when `DATABASE_URL` is set.
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs three jobs on every pull request and on `main`:
+
+- `web`: Biome, tsc, i18n check, migrations, Vitest against Postgres 18, and `next build`.
+- `assistant`: Ruff, then migrations, seed and pytest against Postgres with the read-only role.
+- `security`: `npm audit`, `pip-audit`, bandit and a gitleaks scan of the whole git history.
+
+Actions are pinned by commit SHA and the workflow token is read-only. Dependabot keeps dependencies current.
+
 `npm run evals` reseeds the demo with a frozen date (2026-12-10) and asks the assistant 17 questions
 (monthly totals, comparisons, pending charges, a patient's balance, out-of-scope and write requests).
 Expected answers are computed from the database with SQL, never typed by hand. Each case checks the figures,
-the tools used, and that the database is unchanged. The suite must pass 100%. It also runs as a manual
-GitHub Actions workflow.
+the tools used, and that the database is unchanged. The suite must pass 100%. It runs as a manual GitHub Actions
+workflow (`evals.yml`), since it calls the paid API.
 
 ## Data and security
 
