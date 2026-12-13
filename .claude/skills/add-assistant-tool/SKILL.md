@@ -13,8 +13,10 @@ from the signed token, and every figure in an answer must match a tool output (`
 ## Rules
 
 - Read only. A tool runs `SELECT`s and nothing else; the read-only role (`READONLY_ROLE`, grants in
-  `scripts/migrate.ts`) only has `SELECT ON clinics, patients, charges, cash_entries`. A tool that needs another
-  table needs a grant there, and that grant needs the `migration-reviewer` subagent's review. Never auth tables.
+  `scripts/migrate.ts`) only has `SELECT ON clinics, patients, charges, cash_entries, clinic_document_chunks` and
+  `SELECT (id, clinic_id, title, locale) ON clinic_documents` (column grant: never the document `body`). A tool
+  that needs another table needs a grant there, and that grant needs the `migration-reviewer` subagent's review.
+  Never auth tables.
 - Every query filters by `clinic_id = %s` with `ctx.clinic_id`, including joins and subqueries. Never accept a
   clinic id, SQL fragment, column or table name from the model. Use `%s` parameters only, no f-strings with input.
 - Validate every argument and raise `ToolError` with a short message (dates through `_iso`, enums against
