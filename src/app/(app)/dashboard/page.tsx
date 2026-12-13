@@ -1,12 +1,14 @@
 import { getTranslations } from "next-intl/server";
+import { AiReportCard } from "@/components/AiReportCard";
 import { CashBook } from "@/components/CashBook";
 import { NewChargeButton } from "@/components/ChargeActions";
 import { ChargesTable } from "@/components/ChargesTable";
 import { Empty, PageHeader, Stat } from "@/components/ui";
 import { localeContext } from "@/i18n/server";
+import { previousMonth } from "@/lib/ai-report";
 import { requireSession } from "@/lib/auth";
 import { formatter } from "@/lib/format";
-import { financialSummary, listCharges } from "@/server/data";
+import { financialSummary, latestAiReport, listCharges } from "@/server/data";
 import { formOptions } from "@/server/options";
 
 export default async function Dashboard() {
@@ -14,11 +16,12 @@ export default async function Dashboard() {
   const { locale, today } = await localeContext();
   const t = await getTranslations();
   const f = formatter(locale);
-  const [day, month, open, options] = await Promise.all([
+  const [day, month, open, options, aiReport] = await Promise.all([
     financialSummary(clinicId, "day", today),
     financialSummary(clinicId, "month", today),
     listCharges(clinicId, { status: "open" }),
     formOptions(clinicId, locale),
+    latestAiReport(clinicId, locale),
   ]);
   const totalOpen = open.reduce((sum, c) => sum + c.remainingCents, 0);
   const overdue = open.filter((c) => c.dueDate < today).length;
@@ -35,6 +38,9 @@ export default async function Dashboard() {
         <a href="#outstanding">
           <Stat label={t("dashboard.overdueCharges")} value={String(overdue)} tone={overdue ? "red" : "neutral"} />
         </a>
+      </div>
+      <div className="mb-8">
+        <AiReportCard row={aiReport} month={previousMonth(today)} locale={locale} compact />
       </div>
       <section className="mb-8">
         <CashBook

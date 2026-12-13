@@ -273,6 +273,18 @@ One server function `getFinancialSummary(period: 'day' | 'month' | 'year', date)
 - **Rate limit**: demo — 10 questions per hour per IP and 50 per day globally per demo clinic; regular accounts —
   30 per hour. Max 6 tool calls and bounded output tokens per question.
 
+### F8a AI monthly report (added 2026-12-13)
+
+- A short, AI-written summary of one month per clinic: income, expenses and net, the change in income from the
+  previous month, overdue charges (count and amount) and 2-5 points to act on. Shown on the Overview (latest
+  report) and in Reports → AI Summary (pick a month), labeled AI-generated, with "Generate now".
+- Same loop, tools and figure verification as F8 (`assistant/report.py`, `POST /api/py/report`, signed token).
+  Python only reads; Next.js validates the JSON and stores it in `ai_reports` (clinic, month, language unique).
+- Triggers: daily Vercel Cron `/api/cron/monthly-reports` (last month; template demo clinics every day, real clinics
+  once) and "Generate now" (5 per hour per clinic plus the assistant caps). The current month is reported "to date".
+- Without `ANTHROPIC_API_KEY`, `assistant/mock_report.py` writes a labeled demo report from the same tool results.
+- Evals: 5 report cases in `assistant/evals/cases.yaml` (`report: previous_month`).
+
 ### F9 Evals
 
 - `services/assistant/evals/cases.yaml`: ~15 questions over the demo seed with a **frozen reference date**

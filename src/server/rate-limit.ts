@@ -23,6 +23,8 @@ export const LIMITS = {
   assistantDemoPerDay: { max: 100, windowSeconds: 86400 },
   assistantDemoPerIp: { max: 10, windowSeconds: 3600 },
   assistantPerClinic: { max: 30, windowSeconds: 3600 },
+  // "Generate now" on the monthly AI report: on top of the assistant caps above, which it also counts against.
+  aiReportsPerClinic: { max: 5, windowSeconds: 3600 },
 } satisfies Record<string, Limit>;
 
 function keyOf(parts: string[]): string {
@@ -71,4 +73,20 @@ export async function consumeAssistantQuestion(p: { clinicId: string; isDemo: bo
   else checks.push([["assistant-clinic", p.clinicId], LIMITS.assistantPerClinic]);
   const results = await Promise.all(checks.map(([parts, limit]) => consume(parts, limit)));
   return { ok: results.every((r) => r.ok), remaining: Math.min(...results.map((r) => r.remaining)) };
+}
+
+/**
+ * Counts one on-demand monthly report (a paid model run, several tool calls) against the per-clinic report
+ * limit and every assistant cap that applies to the clinic. The daily cron counts only the global cap.
+ */
+export async function consumeAiReport(p: { clinicId: string; isDemo: boolean; ip: string }) {
+  const checks: [string[], Limit][] = [
+    [["assistant-global"], LIMITS.assistantGlobalPerDay],
+    [["ai-report-clinic", p.clinicId], LIMITS.aiReportsPerClinic],
+  ];
+  if (p.isDemo)
+    checks.push([["assistant-demo"], LIMITS.assistantDemoPerDay], [["assistant-ip", p.ip], LIMITS.assistantDemoPerIp]);
+  else checks.push([["assistant-clinic", p.clinicId], LIMITS.assistantPerClinic]);
+  const results = await Promise.all(checks.map(([parts, limit]) => consume(parts, limit)));
+  return results.every((r) => r.ok);
 }

@@ -1,15 +1,17 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { AiReportCard } from "@/components/AiReportCard";
 import { PrintButton } from "@/components/PrintButton";
 import { CategoryLabel, ReportEntries } from "@/components/ReportEntries";
 import { ByMethod, Totals } from "@/components/Summary";
 import { Badge, Empty, PageHeader } from "@/components/ui";
 import { localeContext } from "@/i18n/server";
+import { isReportMonth, previousMonth } from "@/lib/ai-report";
 import { requireSession } from "@/lib/auth";
 import { addDays, isIsoDate, type Period } from "@/lib/dates";
 import { formatter } from "@/lib/format";
-import { financialSummary } from "@/server/data";
+import { financialSummary, getAiReport, listAiReportMonths } from "@/server/data";
 
 function refDate(period: Period, raw: string | undefined, today: string): string {
   if (!raw) return today;
@@ -26,16 +28,85 @@ export default async function ReportsPage({
   const { clinicId } = await requireSession();
   const { locale, today } = await localeContext();
   const sp = await searchParams;
-  const period: Period = sp.period === "day" || sp.period === "year" ? sp.period : "month";
-  const ref = refDate(period, sp.date, today);
   const t = await getTranslations();
-  const f = formatter(locale);
-  const s = await financialSummary(clinicId, period, ref);
   const tabs = [
     { value: "day", label: t("reports.daily") },
     { value: "month", label: t("reports.monthly") },
     { value: "year", label: t("reports.yearly") },
+    { value: "ai", label: t("aiReport.tab") },
   ] as const;
+  const nav = (current: string) => (
+    <nav className="no-print mb-4 flex gap-1 border-b border-zinc-200" aria-label={t("reports.period")}>
+      {tabs.map((tab) => (
+        <Link
+          key={tab.value}
+          href={`/reports?period=${tab.value}`}
+          aria-current={current === tab.value ? "page" : undefined}
+          className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${
+            current === tab.value
+              ? "border-brand-700 text-brand-800"
+              : "border-transparent text-zinc-500 hover:text-zinc-800"
+          }`}
+        >
+          {tab.label}
+        </Link>
+      ))}
+    </nav>
+  );
+  if (sp.period === "ai") {
+    const month = sp.date && isReportMonth(sp.date, today) ? sp.date : previousMonth(today);
+    const [row, months] = await Promise.all([
+      getAiReport(clinicId, month, locale),
+      listAiReportMonths(clinicId, locale),
+    ]);
+    const f = formatter(locale);
+    return (
+      <>
+        <PageHeader title={t("reports.title")} actions={<PrintButton label={t("common.print")} />} />
+        {nav("ai")}
+        <form className="card no-print mb-6 flex flex-wrap items-end gap-4 py-3">
+          <input type="hidden" name="period" value="ai" />
+          <div>
+            <label className="label" htmlFor="date">
+              {t("common.date")}
+            </label>
+            <input
+              className="input w-44"
+              id="date"
+              type="month"
+              name="date"
+              min="2000-01"
+              max={today.slice(0, 7)}
+              defaultValue={month}
+            />
+          </div>
+          <button className="btn-secondary" type="submit">
+            OK
+          </button>
+          {months.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-zinc-500">{t("aiReport.saved")}</span>
+              {months.map((m) => (
+                <Link
+                  key={m}
+                  href={`/reports?period=ai&date=${m}`}
+                  aria-current={m === month ? "page" : undefined}
+                  className={m === month ? "font-semibold text-brand-800" : "text-brand-700 hover:underline"}
+                >
+                  {f.month(m)}
+                </Link>
+              ))}
+            </div>
+          )}
+        </form>
+        <AiReportCard row={row} month={month} locale={locale} />
+      </>
+    );
+  }
+  const period: Period = sp.period === "day" || sp.period === "year" ? sp.period : "month";
+  const ref = refDate(period, sp.date, today);
+  const f = formatter(locale);
+  const s = await financialSummary(clinicId, period, ref);
   const title =
     period === "day"
       ? t("reports.dailyTitle", { date: f.date(ref) })
@@ -46,22 +117,7 @@ export default async function ReportsPage({
   return (
     <>
       <PageHeader title={t("reports.title")} actions={<PrintButton label={t("common.print")} />} />
-      <nav className="no-print mb-4 flex gap-1 border-b border-zinc-200" aria-label={t("reports.period")}>
-        {tabs.map((tab) => (
-          <Link
-            key={tab.value}
-            href={`/reports?period=${tab.value}`}
-            aria-current={period === tab.value ? "page" : undefined}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${
-              period === tab.value
-                ? "border-brand-700 text-brand-800"
-                : "border-transparent text-zinc-500 hover:text-zinc-800"
-            }`}
-          >
-            {tab.label}
-          </Link>
-        ))}
-      </nav>
+      {nav(period)}
       <form className="card no-print mb-6 flex flex-wrap items-end gap-4 py-3">
         <input type="hidden" name="period" value={period} />
         <div>

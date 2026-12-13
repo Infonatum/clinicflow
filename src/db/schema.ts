@@ -220,6 +220,38 @@ export const assistantRequests = pgTable(
   ],
 );
 
+// Monthly AI reports (assistant/report.py). Written by the Next.js server, never by the assistant's read-only role.
+// One row per clinic, month and language; generating again replaces it.
+export const aiReports = pgTable(
+  "ai_reports",
+  {
+    id: id(),
+    clinicId: text("clinic_id")
+      .notNull()
+      .references(() => clinics.id, { onDelete: "cascade" }),
+    month: text("month").notNull(), // YYYY-MM
+    locale: text("locale").notNull(), // en | pt
+    periodEnd: date("period_end").notNull(), // last day covered (today while the month is in progress)
+    report: jsonb("report").notNull(),
+    toolCalls: jsonb("tool_calls").notNull(),
+    model: text("model").notNull(),
+    mock: boolean("mock").notNull().default(false),
+    trigger: text("trigger").notNull(), // cron | manual
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    latencyMs: integer("latency_ms"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("ai_reports_clinic_month_locale_uq").on(t.clinicId, t.month, t.locale),
+    check("ai_reports_month_format", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("ai_reports_locale", sql`${t.locale} IN ('en', 'pt')`),
+    check("ai_reports_trigger", sql`${t.trigger} IN ('cron', 'manual')`),
+  ],
+);
+
 export type Patient = typeof patients.$inferSelect;
 export type Charge = typeof charges.$inferSelect;
 export type CashEntry = typeof cashEntries.$inferSelect;
+export type AiReportRow = typeof aiReports.$inferSelect;
