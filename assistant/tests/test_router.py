@@ -197,3 +197,18 @@ def test_each_answer_reports_its_estimated_cost(monkeypatch):
     haiku = 30 * Decimal("0.10") + 150 * Decimal("0.50")
     opus = 20 * 4 + 100 * 20
     assert result.usage()["estimated_cost_micro_usd"] == round(haiku + opus)
+
+
+def test_escalation_shares_the_round_limit(monkeypatch):
+    class AlwaysTools(Scripted):
+        def create(self, **kwargs):
+            self.calls.append(kwargs)
+            usage = SimpleNamespace(input_tokens=1, output_tokens=1)
+            block = SimpleNamespace(type="tool_use", id=f"t{len(self.calls)}", name="get_financial_summary", input={})
+            return SimpleNamespace(stop_reason="tool_use", content=[block], usage=usage, model=kwargs["model"])
+
+    scripted = AlwaysTools({})
+    result = _ask(monkeypatch, "How much did we receive this month?", scripted, max_tool_calls=100)
+    # The small model never finishes and uses all 8 rounds: the escalated run gets none left.
+    assert len(scripted.calls) == agent.MAX_ROUNDS and result.rounds == agent.MAX_ROUNDS
+    assert {c["model"] for c in scripted.calls} == {SMALL} and result.route == ESCALATED

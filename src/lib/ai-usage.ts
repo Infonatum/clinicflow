@@ -14,6 +14,9 @@ export const usageSchema = z
   })
   .partial();
 
+/** The router's choice for a question (assistant/router.py); absent when routing is off or the mock answers. */
+export const routeSchema = z.enum(["simple", "complex", "escalated"]);
+
 export type AiUsage = z.infer<typeof usageSchema>;
 
 /** The usage columns shared by assistant_requests and ai_reports (null when the service did not report one). */

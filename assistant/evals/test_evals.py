@@ -99,7 +99,9 @@ def test_case(case, expected, assistant):
         failures.append("empty answer")
 
     RESULTS.append((case["id"], not failures))
-    print(f"\n[{case['id']}] {time.monotonic() - started:.1f}s tools={sorted(called)} -> {answer.answer}")
+    route = getattr(result, "route", "") or "-"
+    text = answer.summary if hasattr(answer, "summary") else answer.answer
+    print(f"\n[{case['id']}] {time.monotonic() - started:.1f}s route={route} tools={sorted(called)} -> {text}")
     assert not failures, "; ".join(failures)
 
 
