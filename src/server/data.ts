@@ -11,17 +11,17 @@ import type { Locale } from "@/lib/locale";
  * Data-access layer. Every function takes the clinicId from the server-side session
  * and filters by it: callers never pass a clinic id that came from the client.
  */
-const { patients, charges, cashEntries, clinics, aiReports } = schema;
+const { patients, charges, cashEntries, clinics, aiReports, collectionReminders } = schema;
 
 export class NotFoundError extends Error {}
 /**
  * Per-clinic row caps. They keep one account (or a script) from filling the shared database;
  * the demo data uses about 40 patients, 16 charges and 2,700 entries.
  */
-export const QUOTAS = { patients: 500, charges: 2_000, entries: 6_000, aiReports: 240 } as const;
+export const QUOTAS = { patients: 500, charges: 2_000, entries: 6_000, aiReports: 240, reminders: 2_000 } as const;
 
 async function checkQuota(
-  table: typeof patients | typeof charges | typeof cashEntries | typeof aiReports,
+  table: typeof patients | typeof charges | typeof cashEntries | typeof aiReports | typeof collectionReminders,
   clinicId: string,
   max: number,
 ) {

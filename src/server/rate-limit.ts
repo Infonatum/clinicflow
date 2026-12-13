@@ -25,6 +25,8 @@ export const LIMITS = {
   assistantPerClinic: { max: 30, windowSeconds: 3600 },
   // "Generate now" on the monthly AI report: on top of the assistant caps above, which it also counts against.
   aiReportsPerClinic: { max: 5, windowSeconds: 3600 },
+  // Collection agent runs ("Suggest reminders"). Each run also counts as one assistant question above.
+  reminderRunsPerClinic: { max: 10, windowSeconds: 3600 },
 } satisfies Record<string, Limit>;
 
 function keyOf(parts: string[]): string {
@@ -89,4 +91,10 @@ export async function consumeAiReport(p: { clinicId: string; isDemo: boolean; ip
   else checks.push([["assistant-clinic", p.clinicId], LIMITS.assistantPerClinic]);
   const results = await Promise.all(checks.map(([parts, limit]) => consume(parts, limit)));
   return results.every((r) => r.ok);
+}
+
+/** One run of the collection agent: its own per-clinic cap, then the assistant's paid-model caps. */
+export async function consumeReminderRun(p: { clinicId: string; isDemo: boolean; ip: string }) {
+  if (!(await hit(["reminder-runs", p.clinicId], LIMITS.reminderRunsPerClinic))) return { ok: false, remaining: 0 };
+  return consumeAssistantQuestion(p);
 }

@@ -36,6 +36,12 @@ and shows where every number came from.
   The assistant is read-only and scoped to the logged-in clinic. Without an Anthropic key, a **scripted mock
   model** (`assistant/mock_model.py`) stands in for Claude: it picks a tool from keywords, the real tool runs on
   the clinic's data, and the answer is built only from that result. The UI labels these answers as demo answers.
+- **AI monthly report:** a card on the Overview (and an "AI Summary" tab in Reports) with a short, AI-written
+  summary of a month: income, expenses and net, the change in income from the previous month, overdue charges and
+  a few points to act on. It is labeled AI-generated; each figure is checked against the tool output and links to
+  the numbers in the app. A daily cron writes last month's report, and "Generate now" writes one on request
+  (rate-limited). It runs the same read-only tools and figure checks as Ask AI (`assistant/report.py`); without an
+  Anthropic key a scripted writer (`assistant/mock_report.py`) builds a labeled demo report from the same tools.
 - **Payment reminders (AI collection agent, human in the loop):** from the Overview's outstanding charges,
   "Draft reminders with AI" opens a review screen. "Suggest reminders" runs a collection agent over the same
   read-only tools as Ask AI: it lists the overdue charges and drafts one polite reminder per patient in the screen's
@@ -100,12 +106,13 @@ flowchart LR
   | Password change       | 5 per 15 minutes per user                                                      |
   | Writes                | 60 per minute per clinic; 10 payment links per 10 minutes                      |
   | Simulated checkout    | 10 mock payments per 10 minutes per clinic (only without a Stripe key)         |
-  | Rows per clinic       | 500 patients, 2,000 charges, 6,000 entries                                     |
+  | Rows per clinic       | 500 patients, 2,000 charges, 6,000 entries, 2,000 reminders                    |
   | Assistant (demo)      | 10 questions per hour per IP, 100 per day                                      |
   | Assistant (accounts)  | 30 questions per hour per clinic                                               |
   | Assistant (everyone)  | `ASSISTANT_DAILY_CAP` per day (default 300), capped output tokens per question |
   | AI report on request  | 5 per hour per clinic, and counted against the assistant caps above            |
   | AI reports per clinic | 240 stored reports; the cron counts against `ASSISTANT_DAILY_CAP`              |
+  | Collection agent      | 10 runs per hour per clinic; each run also counts as one assistant question    |
 
 - **Model.** `claude-opus-5-5` with server-side refusal fallbacks, strict tool schemas and structured outputs.
 
@@ -324,9 +331,11 @@ npm run evals      # assistant evals: needs ANTHROPIC_API_KEY and DATABASE_URL_R
 
 Vitest covers tenancy (clinic B cannot read, edit or charge clinic A's patients, charges, entries, lists or
 reports, AI reports), the demo sandbox (including the copied AI reports), the AI report helpers and limits, rate limits, row quotas, the CSP, the assistant token, the sign-up switch and
-captcha, the simulated checkout, the site URL, validation, finance math, and that every message key used in `src`
-exists in both languages. pytest covers the assistant tools, the read-only role, the mock model and the monthly
-report agent (month window, the report endpoint, flagged invented figures, and the mock report on the demo data).
+captcha, the simulated checkout, the site URL, validation, finance math, the reminder drafts (figures checked
+against the charges, one decision per draft, the 7-day cooldown, clinic B cannot draft for or decide clinic A's
+reminders), and that every message key used in `src` exists in both languages. pytest covers the assistant tools, the read-only role, the mock model, the monthly
+report agent (month window, the report endpoint, flagged invented figures, and the mock report on the demo data)
+and the collection agent's grounding checks.
 Database tests run when `DATABASE_URL` is set.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs three jobs on every pull request and on `main`:
@@ -339,7 +348,8 @@ Actions are pinned by commit SHA and the workflow token is read-only. Dependabot
 
 `npm run evals` reseeds the demo with a frozen date (2026-12-10), asks the assistant 17 questions
 (monthly and yearly totals, payment methods, comparisons, pending charges, patient balances, a write request
-and a question in Portuguese) and has the monthly report agent write last month's report 5 times.
+and a question in Portuguese), has the monthly report agent write last month's report 5 times, and runs the
+collection agent twice (cases 23 and 24 below).
 Expected answers are computed from the database with SQL, never typed by hand. A case can check a figure (it must
 appear in the structured answer and be verified against a tool output), names or words in the answer, the tools
 called, and that the database is unchanged. The suite must pass 100%. It runs as a manual GitHub Actions
@@ -380,8 +390,8 @@ The collection agent cases are in
 
 | #   | Case                               | Run                          | Checked                                                                                                                                                                                 |
 | --- | ---------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 18  | `reminders_cover_overdue_patients` | Draft reminders (English)    | one draft for exactly each patient with an overdue charge; each overdue total = SQL; no draft dropped by the grounding checks; first name; no fees or legal threats; database unchanged |
-| 19  | `reminders_portuguese`             | Draft reminders (Portuguese) | the same, with every amount written in reais                                                                                                                                            |
+| 23  | `reminders_cover_overdue_patients` | Draft reminders (English)    | one draft for exactly each patient with an overdue charge; each overdue total = SQL; no draft dropped by the grounding checks; first name; no fees or legal threats; database unchanged |
+| 24  | `reminders_portuguese`             | Draft reminders (Portuguese) | the same, with every amount written in reais                                                                                                                                            |
 
 **Status:** the suite has not yet been run against the real Claude API, because the project has no Anthropic key
 yet. There are no results to report; CI covers the same plumbing with the mock model and unit tests.
