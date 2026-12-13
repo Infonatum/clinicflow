@@ -230,11 +230,17 @@ def read_only_answer(locale: str) -> dict:
 
 
 # ---------------------------------------------------------------- client
+def system_text(system: str | list[dict[str, Any]]) -> str:
+    """The system prompt as one string: agent.py sends it as text blocks (fixed part, then per-request context)."""
+    return system if isinstance(system, str) else "\n\n".join(block["text"] for block in system)
+
+
 class _Messages:
     def __init__(self) -> None:
         self._calls = 0
 
-    def create(self, *, system: str, messages: list[dict], **_: Any) -> _Response:
+    def create(self, *, system: str | list[dict[str, Any]], messages: list[dict], **_: Any) -> _Response:
+        system = system_text(system)
         locale = "pt" if "Brazilian Portuguese" in system else "en"
         currency = "BRL" if "Currency: BRL" in system else "USD"
         today = re.search(r"Today is (\d{4}-\d{2}-\d{2})", system)
