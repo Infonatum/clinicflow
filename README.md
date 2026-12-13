@@ -318,6 +318,9 @@ All names are in [`.env.example`](.env.example); values never go in the reposito
 | `ASSISTANT_MODEL`                            | no           | Defaults to `claude-opus-5-5`                                           |
 | `ASSISTANT_ROUTING`                          | no           | `off` sends every question to `ASSISTANT_MODEL`; default on             |
 | `ASSISTANT_MODEL_SIMPLE`                     | no           | Model for single-lookup questions; defaults to `claude-haiku-5-5`       |
+| `EMBEDDING_PROVIDER`                         | no           | `mock` or `voyage`; default: `voyage` with a key, else `mock`           |
+| `VOYAGE_API_KEY`                             | no           | Voyage AI key for real policy-document embeddings (demo runs without)   |
+| `VOYAGE_MODEL`                               | no           | Voyage embedding model; defaults to `voyage-4` (1024 dimensions)        |
 | `ASSISTANT_DAILY_CAP`                        | no           | Assistant questions per day across all clinics (default 300)            |
 | `ASSISTANT_TOKEN_SECRET`                     | yes          | Signs the short-lived token from Next.js to the assistant               |
 | `CRON_SECRET`                                | yes          | Bearer secret of the daily `reset-demo` and `monthly-reports` crons     |
