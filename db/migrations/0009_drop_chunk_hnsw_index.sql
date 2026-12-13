@@ -1,0 +1,1 @@
+DROP INDEX "clinic_document_chunks_embedding_hnsw";

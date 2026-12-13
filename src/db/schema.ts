@@ -364,13 +364,12 @@ export const clinicDocumentChunks = pgTable(
       foreignColumns: [clinicDocuments.id, clinicDocuments.clinicId],
     }).onDelete("cascade"),
     uniqueIndex("clinic_document_chunks_document_idx_uq").on(t.documentId, t.chunkIndex),
-    // Exact search inside one clinic: a clinic has a few dozen chunks at most, so the planner can read them all.
+    // Retrieval reads one clinic's chunks through this index and sorts them by exact cosine distance: a clinic holds
+    // about a hundred chunks at most. There is deliberately no HNSW/IVFFlat index: an approximate index ranks the
+    // whole table and filters by clinic afterwards, and with many sandboxes sharing vectors it lost most results
+    // (migration 0009 dropped it; see search_clinic_docs). Add one back only for a clinic with many thousands of
+    // chunks, partitioned or filtered per clinic.
     index("clinic_document_chunks_clinic_model_idx").on(t.clinicId, t.embeddingModel),
-    // Approximate nearest-neighbour index for cosine distance (the `<=>` operator). HNSW filters by clinic only AFTER
-    // finding its candidates, so with many sandboxes holding the same vectors it could return fewer rows than asked:
-    // the search runs with `hnsw.iterative_scan = relaxed_order` (pgvector 0.8) so it keeps scanning until it has
-    // enough rows of this clinic. With a few dozen chunks per clinic the planner usually prefers the btree above.
-    index("clinic_document_chunks_embedding_hnsw").using("hnsw", t.embedding.op("vector_cosine_ops")),
     check("clinic_document_chunks_index", sql`${t.chunkIndex} >= 0`),
     check("clinic_document_chunks_content_length", sql`char_length(${t.content}) BETWEEN 1 AND 4000`),
     // A zero vector has no direction: its cosine distance is NaN.

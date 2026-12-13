@@ -64,6 +64,13 @@
       "when": 1797188755684,
       "tag": "0008_policy_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797193816801,
+      "tag": "0009_drop_chunk_hnsw_index",
+      "breakpoints": true
     }
   ]
 }
