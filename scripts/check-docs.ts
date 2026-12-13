@@ -54,10 +54,15 @@ export function checkEnvDocumented(envExample: string, readme: string): string[]
     .map((name) => `README.md: environment variable ${name} from .env.example is not documented`);
 }
 
-/** Problems for skills or subagents that a doc does not name in backticks. */
+/** Whether a doc names a skill or subagent: in backticks, or by its file path (`agents/<name>.md`, `<name>/SKILL.md`). */
+export function namesHarnessItem(docText: string, name: string): boolean {
+  return [`\`${name}\``, `agents/${name}.md`, `skills/${name}/`].some((form) => docText.includes(form));
+}
+
+/** Problems for skills or subagents that a doc does not name. */
 export function checkHarnessListed(names: string[], docName: string, docText: string): string[] {
   return names
-    .filter((name) => !docText.includes(`\`${name}\``))
+    .filter((name) => !namesHarnessItem(docText, name))
     .map((name) => `${docName}: ${name} is not listed (every skill in .claude/skills and agent in .claude/agents)`);
 }
 

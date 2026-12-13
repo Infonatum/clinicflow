@@ -33,6 +33,12 @@ describe("checkEnvDocumented", () => {
 });
 
 describe("checkHarnessListed", () => {
+  it("accepts a name in backticks or a link to the agent or skill file", () => {
+    const doc =
+      "[`seed-data`](x), [review](.claude/agents/security-reviewer.md), [s](.claude/skills/add-eval-case/SKILL.md)";
+    expect(checkHarnessListed(["seed-data", "security-reviewer", "add-eval-case"], "AGENTS.md", doc)).toEqual([]);
+  });
+
   it("flags a skill or agent the doc does not name", () => {
     expect(checkHarnessListed(["seed-data", "new-agent"], "CLAUDE.md", "`seed-data`")).toEqual([
       "CLAUDE.md: new-agent is not listed (every skill in .claude/skills and agent in .claude/agents)",
