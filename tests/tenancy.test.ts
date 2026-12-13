@@ -108,4 +108,63 @@ describe.skipIf(!enabled)("tenant isolation and charge rules", () => {
     expect(await data.recordStripePayment({ ...p, eventId: "cs_other", clinicId: b })).toBe("ignored");
     expect((await data.getCharge(a, charge?.id ?? "")).status).toBe("paid");
   });
+
+  it("clinic B cannot see, change, cancel or link clinic A's charges and entries", async () => {
+    const charge = await data.createCharge(a, {
+      patientId: patientA,
+      description: "Isolation",
+      amountCents: 3000,
+      dueDate: "2026-02-01",
+    });
+    const chargeId = charge?.id ?? "";
+    const entry = await data.createEntry(a, {
+      type: "expense",
+      date: "2026-02-02",
+      description: "Rent",
+      category: "Isolation-only",
+      amountCents: 1000,
+      paymentMethod: "card",
+      patientId: null,
+      chargeId: null,
+    });
+    const entryId = entry?.id ?? "";
+
+    await expect(data.getCharge(b, chargeId)).rejects.toBeInstanceOf(data.NotFoundError);
+    await expect(data.cancelCharge(b, chargeId)).rejects.toBeInstanceOf(data.NotFoundError);
+    await expect(
+      data.updateEntry(b, entryId, {
+        type: "expense",
+        date: "2026-02-02",
+        description: "Hacked",
+        category: "",
+        amountCents: 1,
+        paymentMethod: "card",
+        patientId: null,
+        chargeId: null,
+      }),
+    ).rejects.toBeInstanceOf(data.NotFoundError);
+    // B cannot attach its own payment to A's charge or patient.
+    const income = {
+      type: "income" as const,
+      date: "2026-02-03",
+      description: "Pay",
+      category: "",
+      amountCents: 100,
+      paymentMethod: "card" as const,
+    };
+    await expect(data.createEntry(b, { ...income, patientId: null, chargeId })).rejects.toBeTruthy();
+    await expect(data.createEntry(b, { ...income, patientId: patientA, chargeId: null })).rejects.toBeTruthy();
+
+    expect(await data.listCharges(b)).toHaveLength(0);
+    expect(await data.listEntries(b, { start: "2026-01-01", end: "2026-12-31" })).toHaveLength(0);
+    expect(await data.patientPayments(b, patientA).catch(() => [])).toHaveLength(0);
+    const summary = await data.financialSummary(b, "year", "2026-06-01");
+    expect(JSON.stringify(summary)).not.toContain("Rent");
+    expect((await data.categories(b)).expense).not.toContain("Isolation-only");
+    expect((await data.categories(a)).expense).toContain("Isolation-only");
+
+    // A still sees its own rows, unchanged.
+    expect((await data.getCharge(a, chargeId)).status).toBe("open");
+    expect((await data.listEntries(a, { start: "2026-02-02", end: "2026-02-02" }))[0]?.entry.description).toBe("Rent");
+  });
 });
