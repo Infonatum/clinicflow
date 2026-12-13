@@ -39,6 +39,38 @@ class Answer(BaseModel):
     follow_ups: list[str]
 
 
+class Report(BaseModel):
+    """A monthly report (assistant/report.py). Same figure rules as an answer."""
+
+    model_config = ConfigDict(extra="forbid")
+    summary: str
+    highlights: list[str]
+    figures: list[Figure]
+    period_start: str
+    period_end: str
+    confidence: Literal["high", "medium", "low"]
+
+
+_FIGURES: dict = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["label", "value", "kind", "source"],
+        "properties": {
+            "label": {"type": "string"},
+            "value": {"type": "integer"},
+            "kind": {"type": "string", "enum": ["money", "count"]},
+            "source": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["tool", "args_json"],
+                "properties": {"tool": {"type": "string"}, "args_json": {"type": "string"}},
+            },
+        },
+    },
+}
+
 # JSON schema sent to the API (output_config.format). `verified` is set by the server, not the model.
 ANSWER_SCHEMA: dict = {
     "type": "object",
@@ -46,25 +78,7 @@ ANSWER_SCHEMA: dict = {
     "required": ["answer", "figures", "table", "period_start", "period_end", "confidence", "follow_ups"],
     "properties": {
         "answer": {"type": "string", "description": "Short answer in the user's language, 1-3 sentences."},
-        "figures": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "additionalProperties": False,
-                "required": ["label", "value", "kind", "source"],
-                "properties": {
-                    "label": {"type": "string"},
-                    "value": {"type": "integer"},
-                    "kind": {"type": "string", "enum": ["money", "count"]},
-                    "source": {
-                        "type": "object",
-                        "additionalProperties": False,
-                        "required": ["tool", "args_json"],
-                        "properties": {"tool": {"type": "string"}, "args_json": {"type": "string"}},
-                    },
-                },
-            },
-        },
+        "figures": _FIGURES,
         "table": {
             "type": "object",
             "additionalProperties": False,
@@ -78,5 +92,19 @@ ANSWER_SCHEMA: dict = {
         "period_end": {"type": "string", "description": "YYYY-MM-DD or empty"},
         "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
         "follow_ups": {"type": "array", "items": {"type": "string"}},
+    },
+}
+
+REPORT_SCHEMA: dict = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["summary", "highlights", "figures", "period_start", "period_end", "confidence"],
+    "properties": {
+        "summary": {"type": "string", "description": "2-4 sentences in the clinic's language."},
+        "highlights": {"type": "array", "items": {"type": "string"}, "description": "2-5 short bullet points."},
+        "figures": _FIGURES,
+        "period_start": {"type": "string", "description": "YYYY-MM-DD"},
+        "period_end": {"type": "string", "description": "YYYY-MM-DD"},
+        "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
     },
 }

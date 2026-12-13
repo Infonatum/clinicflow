@@ -26,6 +26,7 @@ def compute(conn: psycopg.Connection) -> dict:
     e["income_last_month"] = _sum(conn, f"type = 'income' AND {last}")
     e["expense_last_month"] = _sum(conn, f"type = 'expense' AND {last}")
     oct_ = "date BETWEEN '2026-10-01' AND '2026-10-31'"
+    e["income_change_last_month"] = e["income_last_month"] - _sum(conn, f"type = 'income' AND {oct_}")
     e["net_october"] = _sum(conn, f"type = 'income' AND {oct_}") - _sum(conn, f"type = 'expense' AND {oct_}")
     e["card_income_month"] = _sum(conn, f"type = 'income' AND payment_method = 'card' AND {month}")
     e["hsa_fsa_income_month"] = _sum(conn, f"type = 'income' AND payment_method = 'hsa_fsa' AND {month}")
@@ -60,6 +61,7 @@ def compute(conn: psycopg.Connection) -> dict:
     e["open_charge_patients"] = sorted({c["name"] for c in charges})
     e["total_open"] = int(sum(c["remaining"] for c in charges))
     e["overdue_count"] = sum(1 for c in charges if c["due"] < TODAY)
+    e["overdue_total"] = int(sum(c["remaining"] for c in charges if c["due"] < TODAY))
 
     tp = conn.execute(
         """SELECT p.full_name AS name, sum(e.amount_cents)::bigint AS s FROM cash_entries e

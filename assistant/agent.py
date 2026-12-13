@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol, TypeVar
 
 import anthropic
 from pydantic import ValidationError
@@ -17,7 +18,7 @@ from .auth_token import Context
 from .config import Settings
 from .db import connect
 from .mock_model import MockAnthropic
-from .schema import ANSWER_SCHEMA, Answer
+from .schema import ANSWER_SCHEMA, Answer, Figure
 from .tools import TOOL_DEFINITIONS, ToolError, dumps, numbers_in, run_tool
 
 SYSTEM_PROMPT = """You are the finance assistant of a small clinic, inside the ClinicFlow app.
@@ -41,9 +42,18 @@ Today is {today}."""
 MAX_ROUNDS = 8
 
 
+class _HasFigures(Protocol):
+    figures: list[Figure]
+    confidence: str
+
+
+Verified = TypeVar("Verified", bound=_HasFigures)
+
+
 @dataclass
 class Result:
-    answer: Answer
+    # An Answer for questions, a Report for monthly reports (assistant/report.py).
+    answer: Any
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
     input_tokens: int = 0
     output_tokens: int = 0
@@ -79,25 +89,37 @@ class Assistant:
         self.settings = settings
         self.client = client or anthropic.Anthropic(max_retries=2, timeout=50.0)
 
-    def _create(self, system: str, messages: list[dict]) -> Any:
+    def _create(self, system: str, messages: list[dict], schema: dict) -> Any:
         return self.client.beta.messages.create(
             model=self.settings.model,
             max_tokens=self.settings.max_tokens,
             system=system,
             messages=messages,
             tools=TOOL_DEFINITIONS,
-            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": ANSWER_SCHEMA}},
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
             # On a policy decline the API re-runs the request on a fallback model inside the same call.
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
         )
 
     def ask(self, question: str, ctx: Context) -> Result:
-        started = time.monotonic()
         language = "Brazilian Portuguese" if ctx.locale == "pt" else "English"
         system = SYSTEM_PROMPT.format(language=language, currency=ctx.currency, today=ctx.today)
-        messages: list[dict] = [{"role": "user", "content": question}]
-        result = Result(answer=_error_answer(""), model=self.settings.model)
+        return self.run(system, question, ctx, ANSWER_SCHEMA, Answer, _error_answer)
+
+    def run(
+        self,
+        system: str,
+        prompt: str,
+        ctx: Context,
+        schema: dict,
+        model: type[Verified],
+        error: Callable[[str], Verified],
+    ) -> Result:
+        """The tool loop shared by questions and reports: tools pinned to ctx.clinic_id, figures verified."""
+        started = time.monotonic()
+        messages: list[dict] = [{"role": "user", "content": prompt}]
+        result = Result(answer=error(""), model=self.settings.model)
         seen: set[int] = set()
         tool_budget = self.settings.max_tool_calls
         retried = False
@@ -105,15 +127,15 @@ class Assistant:
         with connect(self.settings.database_url) as conn:
             for _ in range(MAX_ROUNDS):
                 if result.output_tokens >= self.settings.max_output_tokens_per_question:
-                    result.answer = _error_answer("This question needs too much work. Please ask a narrower question.")
+                    result.answer = error("This question needs too much work. Please ask a narrower question.")
                     break
-                response = self._create(system, messages)
+                response = self._create(system, messages, schema)
                 result.input_tokens += response.usage.input_tokens
                 result.output_tokens += response.usage.output_tokens
                 result.model = response.model
 
                 if response.stop_reason == "refusal":
-                    result.answer = _error_answer("I can't help with that request.")
+                    result.answer = error("I can't help with that request.")
                     break
                 if response.stop_reason == "tool_use":
                     messages.append({"role": "assistant", "content": response.content})
@@ -140,14 +162,14 @@ class Assistant:
                     messages.append({"role": "user", "content": results})
                     continue
                 if response.stop_reason == "max_tokens":
-                    result.answer = _error_answer("The answer was too long. Please ask a narrower question.")
+                    result.answer = error("The answer was too long. Please ask a narrower question.")
                     break
 
                 text = next((b.text for b in response.content if b.type == "text"), "")
                 try:
-                    answer = Answer.model_validate(json.loads(text))
+                    answer = model.model_validate(json.loads(text))
                 except (json.JSONDecodeError, ValidationError):
-                    result.answer = _error_answer("I could not produce a valid answer.")
+                    result.answer = error("I could not produce a valid answer.")
                     break
 
                 unverified = [f for f in answer.figures if not _derivable(f.value, seen)]
@@ -171,7 +193,7 @@ class Assistant:
                 result.answer = answer
                 break
             else:
-                result.answer = _error_answer("I could not finish the answer. Please try again.")
+                result.answer = error("I could not finish the answer. Please try again.")
 
         result.latency_ms = int((time.monotonic() - started) * 1000)
         return result

@@ -29,6 +29,13 @@
       "when": 1797119760461,
       "tag": "0003_demo_sandboxes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797161752535,
+      "tag": "0004_ai_reports",
+      "breakpoints": true
     }
   ]
 }
