@@ -24,7 +24,9 @@ and shows where every number came from.
 - **Reports:** daily summary, monthly and yearly reports, read-only and printable.
 - **Settings:** clinic name, language and password change.
 - **Stripe Checkout (test mode):** send a patient a payment link; the webhook records the payment in the
-  daily summary and settles the charge.
+  daily summary and settles the charge. Without a Stripe key the link opens a **simulated checkout** in the app,
+  clearly labeled as a demo: paying it records the payment through the same code path as the webhook, and no
+  money moves.
 - **Ask AI** opens from a floating button on every page: questions in plain language ("Which patients have outstanding balances?",
   "How did October compare with September?"). Answers are structured JSON rendered as text, figures and a
   table; each figure names the tool and arguments it came from and is checked against the tool output.
@@ -133,7 +135,8 @@ npm run dev                   # http://localhost:3000
 ```
 
 Generate local secrets with `openssl rand -base64 32` (`BETTER_AUTH_SECRET`, `ASSISTANT_TOKEN_SECRET`,
-`CRON_SECRET`, `DEMO_USER_PASSWORD`). Stripe needs a **test** key; forward webhooks with
+`CRON_SECRET`, `DEMO_USER_PASSWORD`). Without a Stripe key, payment links use the simulated checkout. With a
+**test** key, forward webhooks with
 `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
 
 ### Environment variables
@@ -150,7 +153,8 @@ All names are in [`.env.example`](.env.example); values never go in the reposito
 | `BETTER_AUTH_URL`                            | local    | Public URL; detected automatically on Vercel                            |
 | `DEMO_USER_PASSWORD`                         | yes      | Password of the template demo accounts (seed and cron)                  |
 | `SIGNUP_ENABLED`                             | no       | `false` closes public sign-up; the demo keeps working                   |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | yes      | Stripe **test** key and webhook signing secret; live keys are rejected  |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | no       | Stripe **test** key + webhook secret (live keys rejected); unset = mock |
+| `STRIPE_MOCK`                                | no       | `false` turns the simulated checkout off when no Stripe key is set      |
 | `ANTHROPIC_API_KEY`                          | yes      | Claude API key for the assistant                                        |
 | `ASSISTANT_MODEL`                            | no       | Defaults to `claude-opus-5-5`                                           |
 | `ASSISTANT_DAILY_CAP`                        | no       | Assistant questions per day across all clinics (default 300)            |
@@ -164,11 +168,12 @@ All names are in [`.env.example`](.env.example); values never go in the reposito
 2. Add a Neon database from the project's Storage tab; it sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
 3. Set the other variables from `.env.example` for Production (and Preview if you use it): `BETTER_AUTH_SECRET`,
    `DEMO_USER_PASSWORD`, `ASSISTANT_TOKEN_SECRET`, `CRON_SECRET`,
-   `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`, `STRIPE_SECRET_KEY` (test key), `STRIPE_WEBHOOK_SECRET`,
-   `ANTHROPIC_API_KEY`. Optional: `SIGNUP_ENABLED=false`, `ASSISTANT_DAILY_CAP`, `ASSISTANT_MODEL`.
+   `READONLY_ROLE`, `READONLY_ROLE_PASSWORD`, `ANTHROPIC_API_KEY`. Optional: `SIGNUP_ENABLED=false`,
+   `ASSISTANT_DAILY_CAP`, `ASSISTANT_MODEL`, and `STRIPE_SECRET_KEY` (test key) with `STRIPE_WEBHOOK_SECRET`
+   (without them, payment links open the simulated checkout).
 4. `BETTER_AUTH_URL` is optional on Vercel: the app uses the system URL variables. Redeploy, then run the
    `reset-demo` cron once from Settings → Cron Jobs to create the template demo clinics.
-5. In Stripe (test mode), add a webhook to `https://<your-domain>/api/stripe/webhook` for
+5. If you set a Stripe key: in Stripe (test mode), add a webhook to `https://<your-domain>/api/stripe/webhook` for
    `checkout.session.completed` and copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
 
 ## Tests, CI and evals

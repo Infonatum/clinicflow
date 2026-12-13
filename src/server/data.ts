@@ -342,6 +342,26 @@ export async function financialSummary(clinicId: string, period: Period, ref: st
 }
 
 // ---------------------------------------------------------------- Stripe
+/**
+ * Public checkout page lookup (mock mode). Like a Stripe Checkout URL, the session id is the only
+ * credential: it is 128 random bits stored on exactly one charge, so it resolves to that charge alone.
+ * Returns only what a payer sees on a checkout page (no patient data).
+ */
+export async function getChargeByCheckoutSession(sessionId: string) {
+  const rows = await db
+    .select({
+      clinicId: charges.clinicId,
+      chargeId: charges.id,
+      clinicName: clinics.name,
+      description: charges.description,
+      status: charges.status,
+    })
+    .from(charges)
+    .innerJoin(clinics, eq(clinics.id, charges.clinicId))
+    .where(eq(charges.stripeCheckoutSessionId, sessionId));
+  return rows[0] ?? null;
+}
+
 /** Idempotent: a webhook event is recorded at most once (unique stripe_event_id). */
 export async function recordStripePayment(p: {
   eventId: string;

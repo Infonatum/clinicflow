@@ -109,6 +109,31 @@ describe.skipIf(!enabled)("tenant isolation and charge rules", () => {
     expect((await data.getCharge(a, charge?.id ?? "")).status).toBe("paid");
   });
 
+  it("a simulated checkout id resolves only to its own charge", async () => {
+    const { newMockSessionId } = await import("@/lib/mock-checkout");
+    const charge = await data.createCharge(a, {
+      patientId: patientA,
+      description: "Mock online",
+      amountCents: 4200,
+      dueDate: "2026-01-01",
+    });
+    const sessionId = newMockSessionId("en", 4200);
+    await db
+      .update(schema.charges)
+      .set({ stripeCheckoutSessionId: sessionId })
+      .where(eq(schema.charges.id, charge?.id ?? ""));
+    const found = await data.getChargeByCheckoutSession(sessionId);
+    expect(found).toMatchObject({ clinicId: a, chargeId: charge?.id, status: "open" });
+    expect(found).not.toHaveProperty("patientName");
+    expect(await data.getChargeByCheckoutSession(newMockSessionId("en", 4200))).toBeNull();
+    // Paying it goes through the webhook path: recorded once, charge settled, only in clinic A.
+    const p = { eventId: sessionId, clinicId: a, chargeId: charge?.id ?? "", amountCents: 4200, date: "2026-01-03" };
+    expect(await data.recordStripePayment({ ...p, clinicId: b })).toBe("ignored");
+    expect(await data.recordStripePayment(p)).toBe("recorded");
+    expect(await data.recordStripePayment(p)).toBe("duplicate");
+    expect((await data.getCharge(a, charge?.id ?? "")).status).toBe("paid");
+  });
+
   it("clinic B cannot see, change, cancel or link clinic A's charges and entries", async () => {
     const charge = await data.createCharge(a, {
       patientId: patientA,

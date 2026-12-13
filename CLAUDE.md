@@ -10,7 +10,9 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 - Postgres with Drizzle ORM (`src/db/schema.ts`, migrations in `db/migrations`).
 - Better Auth 1.7.30, email and password only, no plugins except `nextCookies`. `SIGNUP_ENABLED=false` closes
   public sign-up (`src/lib/signup.ts`); the demo keeps working.
-- Stripe Checkout in test mode only (`sk_test_`/`rk_test_` keys are enforced).
+- Stripe Checkout in test mode only (`sk_test_`/`rk_test_` keys are enforced). Without `STRIPE_SECRET_KEY`, payment
+  links open a simulated checkout (`src/lib/mock-checkout.ts`, `/pay/mock/[session]`) that settles the charge through
+  `recordStripePayment`, like the webhook; `STRIPE_MOCK=false` turns it off. A real key always disables the mock.
 - Python 3.12 FastAPI service in `assistant/` (served at `/api/py/*`, Vercel function `api/index.py`):
   Claude tool loop with structured JSON output, read-only Postgres role.
 - Vercel: the build runs `db:migrate` first; a daily cron (`/api/cron/reset-demo`, Bearer `CRON_SECRET`) reseeds

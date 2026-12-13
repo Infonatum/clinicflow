@@ -122,7 +122,9 @@
     "testCard": "Modo de teste: pague com o cartão 4242 4242 4242 4242, qualquer data futura e qualquer CVC.",
     "stripeUnavailable": "Pagamento online não configurado.",
     "totalOpen": "Total em aberto",
-    "noneOpen": "Nenhum pagamento pendente."
+    "noneOpen": "Nenhum pagamento pendente.",
+    "mockCheckout": "Abrir checkout simulado ↗",
+    "mockNotice": "Modo demonstração: o Stripe não está conectado, então este link abre um checkout simulado. Pagar quita a cobrança como um pagamento online real, mas nenhum dinheiro é movimentado."
   },
   "cash": {
     "title": "Caixa do dia",
@@ -256,5 +258,13 @@
     "demoReadOnly": "Isto não está disponível na conta de demonstração.",
     "notFound": "Não encontrado.",
     "generic": "Algo deu errado. Tente de novo."
+  },
+  "mockCheckout": {
+    "banner": "Checkout simulado (demonstração). O Stripe não está conectado e nenhum dinheiro é movimentado.",
+    "pay": "Pagar {amount}",
+    "note": "O pagamento é registrado no caixa do dia da clínica e quita esta cobrança, como faria um pagamento real pelo Stripe.",
+    "alreadyPaid": "Esta cobrança já foi paga.",
+    "expired": "Este link de pagamento não é mais válido. Peça um novo à clínica.",
+    "tooMany": "Muitos pagamentos agora. Tente novamente em alguns minutos."
   }
 }
