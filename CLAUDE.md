@@ -36,7 +36,9 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 - Python 3.12 FastAPI service in `assistant/` (served at `/api/py/*`, Vercel function `api/index.py`):
   Claude tool loop with structured JSON output, read-only Postgres role. Without `ANTHROPIC_API_KEY` the loop runs a
   scripted mock model (`assistant/mock_model.py`) over the same tools, labeled in the UI; `ASSISTANT_MOCK=false`
-  turns it off. A real key always disables the mock. Evals still need a real key: never point them at the mock.
+  turns it off. The mock sends policy questions (`_POLICY`, unless `_LEDGER` says they ask about the books) to
+  `search_clinic_docs`, quotes and cites the top passage, and drops paragraphs that address the assistant
+  (`_INSTRUCTION`); keep "How much did we receive with HSA" on the finance tools. A real key always disables the mock. Evals still need a real key: never point them at the mock.
 - Cost: every model loop caches a fixed system block plus each tool round (`assistant/caching.py`; per-request
   values go in the second, context block, never in the fixed one). `assistant/router.py` routes single lookups to
   `ASSISTANT_MODEL_SIMPLE` (Claude Haiku 5.5) and the rest to `ASSISTANT_MODEL`, escalating unverified answers
