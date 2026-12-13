@@ -2,6 +2,7 @@ import "server-only";
 import { desc, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { previousMonth, type ReportTrigger, reportResponseSchema } from "@/lib/ai-report";
+import { usageColumns } from "@/lib/ai-usage";
 import { signAssistantToken } from "@/lib/assistant-token";
 import { todayIn } from "@/lib/dates";
 import { DEMO_ACCOUNTS } from "@/lib/demo";
@@ -62,8 +63,7 @@ export async function generateMonthlyReport(p: {
     mock: Boolean(d.mock),
     trigger: p.trigger,
     createdBy: p.userId,
-    inputTokens: d.usage?.input_tokens ?? null,
-    outputTokens: d.usage?.output_tokens ?? null,
+    ...usageColumns(d.usage),
     latencyMs: d.latency_ms ?? null,
   });
   return { ok: true };

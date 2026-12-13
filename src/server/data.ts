@@ -565,6 +565,9 @@ export type AiReportValues = {
   createdBy: string | null;
   inputTokens: number | null;
   outputTokens: number | null;
+  cacheCreationInputTokens?: number | null;
+  cacheReadInputTokens?: number | null;
+  estimatedCostMicroUsd?: number | null;
   latencyMs: number | null;
 };
 

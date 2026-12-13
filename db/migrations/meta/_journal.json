@@ -43,6 +43,13 @@
       "when": 1797175348787,
       "tag": "0005_collection_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797181583186,
+      "tag": "0006_assistant_cache_usage",
+      "breakpoints": true
     }
   ]
 }
