@@ -78,3 +78,106 @@ def test_readonly_role_reads_chunks_and_document_titles_only():
 def test_readonly_role_cannot_write_documents(conn):
     with pytest.raises(psycopg.Error):
         conn.execute("DELETE FROM clinic_document_chunks")
+
+
+# ---------------------------------------------------------------- search_clinic_docs (policy-document RAG)
+def test_search_finds_the_late_fee_passage(conn):
+    from assistant.tools import numbers_in, search_clinic_docs
+
+    r = search_clinic_docs(conn, ctx(), "What is our late fee?", 3)
+    assert r["retrieval"] == "demo" and r["embedding_model"] == "mock-hash-v1"
+    top = r["results"][0]
+    assert top["title"] == "Payment terms and late fees"
+    assert "late fee of $25" in top["content"]
+    # Passages carry no integers, so they can never make a money figure look verified.
+    assert numbers_in(r) == set()
+
+
+def test_search_finds_hsa_in_the_payment_methods_document(conn):
+    from assistant.tools import search_clinic_docs
+
+    top = search_clinic_docs(conn, ctx(), "Do we accept HSA cards?", 4)["results"][0]
+    assert top["title"] == "Price list and accepted payment methods"
+    assert "HSA and FSA cards" in top["content"]
+
+
+def test_search_returns_only_the_callers_clinic(conn):
+    """The Portuguese template has the same kind of documents: none of them may reach the English clinic."""
+    from assistant.tools import search_clinic_docs
+
+    ids = [x["chunk_id"] for x in search_clinic_docs(conn, ctx(), "late fee refund payment card", 8)["results"]]
+    assert ids
+    owners = conn.execute("SELECT DISTINCT clinic_id FROM clinic_document_chunks WHERE id = ANY(%s)", (ids,)).fetchall()
+    assert [o["clinic_id"] for o in owners] == [DEMO]
+    assert search_clinic_docs(conn, ctx("someone-else"), "What is our late fee?", 8)["results"] == []
+
+
+def test_search_validates_arguments(conn):
+    from assistant.tools import search_clinic_docs
+
+    for bad in ("", " ", "x", "y" * 301, None):
+        with pytest.raises(ToolError):
+            search_clinic_docs(conn, ctx(), bad, 4)
+    for bad in ("4", 2.5, True):
+        with pytest.raises(ToolError):
+            search_clinic_docs(conn, ctx(), "late fee", bad)
+    assert len(search_clinic_docs(conn, ctx(), "late fee payment refund card cancel", 100)["results"]) <= 8
+    assert len(search_clinic_docs(conn, ctx(), "late fee", 0)["results"]) == 1
+    with pytest.raises(ToolError):
+        run_tool(conn, ctx(), "search_clinic_docs", {"query": "late fee", "clinic_id": DEMO})
+
+
+OWNER_URL = os.environ.get("DATABASE_URL", "")
+
+
+@pytest.mark.skipif(not OWNER_URL, reason="DATABASE_URL (owner) not set")
+def test_search_is_exact_with_many_clinics_sharing_vectors():
+    """Why search_clinic_docs does exact per-clinic search instead of using the HNSW index.
+
+    100 sandbox-like clinics hold the same vectors. A forced HNSW scan filters by clinic after collecting its
+    candidates and loses most of the clinic's matching chunks, even with iterative_scan; the tool finds them all."""
+    from assistant.embeddings import mock_embedding, to_pgvector
+    from assistant.tools import search_clinic_docs
+
+    question = "late fee payment refund card cancel receipt"
+    clones = [f"hnsw-test-{i:03d}" for i in range(100)]
+    with psycopg.connect(OWNER_URL, row_factory=psycopg.rows.dict_row) as owner:
+        owner.execute("DELETE FROM clinics WHERE id LIKE 'hnsw-test-%'")
+        for c in clones:
+            owner.execute("INSERT INTO clinics (id, name) VALUES (%s, 'HNSW test')", (c,))
+            owner.execute(
+                "INSERT INTO clinic_documents (id, clinic_id, title, locale, body) "
+                "SELECT %s || id, %s, title, locale, body FROM clinic_documents WHERE clinic_id = %s",
+                (c, c, DEMO),
+            )
+            owner.execute(
+                "INSERT INTO clinic_document_chunks (id, document_id, clinic_id, chunk_index, content, embedding, "
+                "embedding_model) SELECT %s || id, %s || document_id, %s, chunk_index, content, embedding, "
+                "embedding_model FROM clinic_document_chunks WHERE clinic_id = %s",
+                (c, c, c, DEMO),
+            )
+        owner.commit()
+        try:
+            target = clones[57]
+            exact = search_clinic_docs(owner, ctx(target), question, 8)["results"]
+            assert len(exact) >= 5
+            assert all(r["chunk_id"].startswith(target) for r in exact)
+            # The same ranking through the HNSW index (forced: no btree, no sequential scan), all 8 nearest wanted.
+            owner.execute("DROP INDEX clinic_document_chunks_clinic_model_idx")  # rolled back below
+            owner.execute("SET LOCAL enable_seqscan = off")
+            owner.execute("SET LOCAL enable_bitmapscan = off")
+            owner.execute("SET LOCAL hnsw.iterative_scan = relaxed_order")
+            hnsw_sql = (
+                "SELECT id FROM clinic_document_chunks WHERE clinic_id = %s ORDER BY embedding <=> %s::vector LIMIT 8"
+            )
+            vector = to_pgvector(mock_embedding(question))
+            plan = " ".join(r["QUERY PLAN"] for r in owner.execute("EXPLAIN " + hnsw_sql, (target, vector)))
+            assert "clinic_document_chunks_embedding_hnsw" in plan
+            approximate = owner.execute(hnsw_sql, (target, vector)).fetchall()
+            assert len(approximate) < len(exact)  # the approximate scan loses passages of this clinic
+            # The tool's own query never goes through the HNSW index, whatever the planner settings.
+            assert search_clinic_docs(owner, ctx(target), question, 8)["results"] == exact
+            owner.rollback()
+        finally:
+            owner.execute("DELETE FROM clinics WHERE id LIKE 'hnsw-test-%'")
+            owner.commit()

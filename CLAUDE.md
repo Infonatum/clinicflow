@@ -19,7 +19,10 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   Python and TypeScript mocks must stay identical: `tests/fixtures/mock-embeddings.json` pins both. Saving a document
   (`saveClinicDocument` in `data.ts`, `buildChunkRows` in `src/server/document-chunks.ts`) re-chunks it
   (`src/lib/chunking.ts`: about 300 tokens, 50 overlap, paragraphs then sentences) and embeds "title + chunk", then
-  replaces document and chunks in one transaction.
+  replaces document and chunks in one transaction. Retrieval is the read-only tool `search_clinic_docs`
+  (`assistant/tools.py`): exact cosine search over the caller's clinic only (a MATERIALIZED per-clinic CTE, never the
+  HNSW index, which loses results when many sandboxes share vectors), same embedding model as the question, passages
+  without integers so they can never verify a money figure.
 - Better Auth 1.7.30, email and password only, no plugins except `nextCookies`. Real sign-up and log-in are on only
   with `SIGNUP_ENABLED=true` (`src/lib/signup.ts`). Otherwise (the default) the deployment is demo-only: the login and
   sign-up forms submit nothing and open a notice with "Enter the demo", the server actions refuse, and

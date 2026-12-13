@@ -76,10 +76,11 @@ flowchart LR
   clinic from the session. Integration tests prove that clinic B cannot read, edit or charge clinic A's data.
 - **Money** is integer cents end to end, with database `CHECK` limits.
 - **Assistant safety.** The Next.js route checks the session and the rate limit, then mints a short-lived
-  token. Python verifies it and runs five tools (`get_financial_summary`, `list_entries`,
-  `list_pending_charges`, `find_patients`, `get_patient_balance`) with the clinic from the token, never from
-  the model. The database role can only `SELECT` from `clinics`, `patients`, `charges` and `cash_entries`, inside
-  a read-only transaction with a statement timeout. Figures the model reports must match a tool output
+  token. Python verifies it and runs six tools (`get_financial_summary`, `list_entries`,
+  `list_pending_charges`, `find_patients`, `get_patient_balance`, `search_clinic_docs`) with the clinic from the
+  token, never from the model. The database role can only `SELECT` from `clinics`, `patients`, `charges`,
+  `cash_entries` and `clinic_document_chunks`, plus the title columns of `clinic_documents` (never a document's
+  body), inside a read-only transaction with a statement timeout. Figures the model reports must match a tool output
   (or a sum or difference of two); otherwise the answer is retried once and then flagged as unverified.
 - **Cost: prompt caching and model routing.** Each loop (questions, monthly report, collection agent) sends a fixed
   system block with a cache breakpoint, then a short context block (date, language, currency, month, clinic name),
@@ -184,16 +185,17 @@ is not part of the production app.
 
 ### Tools
 
-| Tool                     | Arguments                                                                                  | What it returns                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `demo_financial_summary` | `period` (`day`, `month` or `year`), `date` (`YYYY-MM-DD`)                                 | Income, expense and net for the period, by payment method and by category           |
-| `demo_pending_charges`   | `overdue_only` (default `false`)                                                           | Open charges with paid and remaining cents, overdue flags and totals                |
-| `demo_list_entries`      | `start`, `end` (`YYYY-MM-DD`), `type` (`income`, `expense`), `limit` (1 to 50, default 20) | Transactions in the date range, plus the count and total of all matches             |
-| `run_assistant_tests`    | none                                                                                       | Exit code and output tail of `pytest assistant/tests` (no LLM calls)                |
-| `run_evals`              | none                                                                                       | Exit code and output tail of `scripts/evals.sh` (reseeds the demo and calls Claude) |
+| Tool                      | Arguments                                                                                  | What it returns                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `demo_financial_summary`  | `period` (`day`, `month` or `year`), `date` (`YYYY-MM-DD`)                                 | Income, expense and net for the period, by payment method and by category           |
+| `demo_pending_charges`    | `overdue_only` (default `false`)                                                           | Open charges with paid and remaining cents, overdue flags and totals                |
+| `demo_list_entries`       | `start`, `end` (`YYYY-MM-DD`), `type` (`income`, `expense`), `limit` (1 to 50, default 20) | Transactions in the date range, plus the count and total of all matches             |
+| `demo_search_clinic_docs` | `query`, `limit` (1 to 8, default 4)                                                       | Policy-document passages ranked by similarity, with title and `chunk_id`            |
+| `run_assistant_tests`     | none                                                                                       | Exit code and output tail of `pytest assistant/tests` (no LLM calls)                |
+| `run_evals`               | none                                                                                       | Exit code and output tail of `scripts/evals.sh` (reseeds the demo and calls Claude) |
 
-The three `demo_*` tools do not have queries of their own: they call `get_financial_summary`,
-`list_pending_charges` and `list_entries` from [`assistant/tools.py`](assistant/tools.py), the functions behind
+The four `demo_*` tools do not have queries of their own: they call `get_financial_summary`,
+`list_pending_charges`, `list_entries` and `search_clinic_docs` from [`assistant/tools.py`](assistant/tools.py), the functions behind
 Ask AI's tools. What Claude Code sees through MCP is therefore exactly what the assistant's model sees, which makes the
 server useful for checking a tool change or an eval expectation against real numbers.
 
@@ -222,7 +224,7 @@ against the scripted mock model. It also reseeds the template demo clinics with 
 
 3. Start Claude Code from the repository root (`.mcp.json` runs `.venv/bin/python mcp/clinicflow_demo_server.py`
    with a relative path). Claude Code asks once to approve the project's MCP server; after that, `/mcp` shows
-   `clinicflow-demo` as connected with its five tools.
+   `clinicflow-demo` as connected with its six tools.
 
 Any other MCP client works the same way: run `.venv/bin/python mcp/clinicflow_demo_server.py` over stdio from
 the repository root with `DATABASE_URL_READONLY` in its environment.
