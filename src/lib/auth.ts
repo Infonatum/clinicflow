@@ -26,7 +26,7 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
-    // SIGNUP_ENABLED=false closes public sign-up (the demo keeps working); also blocks /api/auth/sign-up.
+    // Unless SIGNUP_ENABLED=true, public sign-up is closed (the demo keeps working); also blocks /api/auth/sign-up.
     disableSignUp: !signupEnabled(),
     minPasswordLength: MIN_PASSWORD,
     maxPasswordLength: 128,

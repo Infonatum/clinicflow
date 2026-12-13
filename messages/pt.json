@@ -43,7 +43,16 @@
     "tooMany": "Muitas tentativas. Aguarde um minuto e tente de novo.",
     "demoUnavailable": "A demo não está disponível agora.",
     "demoBusy": "A demo está cheia agora. Tente de novo em alguns minutos.",
-    "signupClosed": "Novas contas estão fechadas por enquanto. Experimente a demo."
+    "demoOnly": "Este é um demo de portfólio: cadastro e login estão desativados. Experimente a demo.",
+    "demoOnlyTitle": "Este é um demo de portfólio",
+    "demoOnlyBody": "O cadastro e o login estão desativados aqui, então nada do que você digitou foi enviado ou salvo.",
+    "demoOnlyBody2": "Entre na demo para explorar uma clínica privada já preenchida com dados fictícios. Ela é só sua e é apagada depois de duas horas.",
+    "demoOnlyEnter": "Entrar na demo",
+    "demoOnlyClose": "Fechar",
+    "captchaLabel": "Confirme que você é humano",
+    "captchaDemoNote": "O captcha só fica ativo na versão oficial. Nesta demo nada é enviado, então não há o que proteger.",
+    "captchaFailed": "Não conseguimos confirmar que você é humano. Conclua a verificação e tente de novo.",
+    "captchaUnavailable": "A verificação humana não carregou. Recarregue a página e tente de novo."
   },
   "common": {
     "save": "Salvar",
