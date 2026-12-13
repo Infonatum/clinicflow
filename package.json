@@ -21,6 +21,7 @@
     "deps:check": "node scripts/check-deps.ts",
     "docs:check": "node scripts/check-docs.ts",
     "evals": "bash scripts/evals.sh",
+    "cost:simulate": "bash scripts/simulate-cost.sh",
     "verify": "npm run lint && npm run typecheck && npm test && npm run i18n:check && npm run deps:check && npm run docs:check",
     "test:py": ".venv/bin/python -m pytest -q"
   },
