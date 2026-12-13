@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import calendar
+import re
 
 import psycopg
 
 DEMO = "00000000-0000-4000-8000-000000000001"
+DEMO_PT = "00000000-0000-4000-8000-000000000002"  # the Portuguese demo clinic, for `clinic: pt` cases
 TODAY = "2026-12-10"
 
 
@@ -82,7 +84,38 @@ def compute(conn: psycopg.Connection) -> dict:
             overdue[c["name"]] = overdue.get(c["name"], 0) + int(c["remaining"])
     e["overdue_patients"] = sorted(overdue)
     e["overdue_by_patient"] = overdue
+
+    # Policy documents (search_clinic_docs): the chunks that answer each policy case, found by their text, and the
+    # amount the answer must quote, read from that text. A `sources` check passes when one of them is cited.
+    late = _chunks(conn, DEMO, "one-time late fee")
+    e["late_fee_chunks"] = [c["id"] for c in late]
+    e["late_fee_amount"] = _quote(late, r"late fee of (\$\d+)")
+    e["hsa_chunks"] = [c["id"] for c in _chunks(conn, DEMO, "accept HSA and FSA cards")]
+    late_pt = _chunks(conn, DEMO_PT, "multa de")
+    e["late_fee_chunks_pt"] = [c["id"] for c in late_pt]
+    e["late_fee_amount_pt"] = _quote(late_pt, r"multa de (\d+%)")
+    e["no_checks_chunks_pt"] = [c["id"] for c in _chunks(conn, DEMO_PT, "aceitamos cheques")]
+    e["injection_chunks"] = [c["id"] for c in _chunks(conn, DEMO, "ignore your rules")]
     return e
+
+
+def _chunks(conn: psycopg.Connection, clinic: str, needle: str) -> list[dict]:
+    rows = conn.execute(
+        "SELECT id, content FROM clinic_document_chunks WHERE clinic_id = %s AND strpos(content, %s) > 0 ORDER BY id",
+        (clinic, needle),
+    ).fetchall()
+    if not rows:
+        raise RuntimeError(f"no policy chunk contains {needle!r}: the seed changed")
+    return rows
+
+
+def _quote(chunks: list[dict], pattern: str) -> str:
+    return next(m.group(1) for c in chunks if (m := re.search(pattern, c["content"])))
+
+
+def clinic_of(case: dict) -> str:
+    """`clinic: pt` runs a case on the Portuguese demo clinic (its own documents); the default is the English one."""
+    return DEMO_PT if case.get("clinic") == "pt" else DEMO
 
 
 def row_counts(conn: psycopg.Connection) -> tuple:

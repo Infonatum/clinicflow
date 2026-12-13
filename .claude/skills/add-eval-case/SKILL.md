@@ -36,6 +36,11 @@ The evals ask the real Claude model questions about the English demo clinic
    Checks: `figure` (some verified figure equals the value), `names` (each name appears in the answer text or
    table), `mentions` (literal words, only for non-data words like a category stem), `tools` (called at least
    once), `unchanged_db: true` (for write requests). Add `locale: pt` for a Portuguese question.
+   Policy-document cases: `sources` (a list of chunk ids, found by a phrase of their text with `_chunks()`; one of
+   them must be cited), `quotes` (a string read from that chunk, e.g. the late fee, that the answer must contain) and
+   `no_figures: true` (document amounts never become figures). `clinic: pt` runs the case on the Portuguese demo
+   clinic, which has its own documents. Retrieval alone is scored without a model in
+   `assistant/evals/retrieval_eval.py` (`npm run evals:retrieval`).
 3. Check the value is what you meant. Seed a local DB (`SEED_REFERENCE_DATE=2026-12-10 npm run db:seed`), then:
 
    ```bash
