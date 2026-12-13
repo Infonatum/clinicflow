@@ -7,7 +7,11 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 ## Stack
 
 - Next.js 16 App Router, React 19, strict TypeScript, Tailwind 4, next-intl (cookie `cf_locale`, no locale routes).
-- Postgres with Drizzle ORM (`src/db/schema.ts`, migrations in `db/migrations`).
+- Postgres with Drizzle ORM (`src/db/schema.ts`, migrations in `db/migrations`) and pgvector 0.8.7 (Neon's
+  version; CI uses the `pgvector/pgvector:0.8.7-pg18` image pinned by digest). `CREATE EXTENSION vector` lives in the
+  hand-written migration `0007_pgvector.sql`: keep it if migrations are regenerated. Policy documents
+  (`clinic_documents`) are split into embedded chunks (`clinic_document_chunks`, `vector(1024)` plus the
+  `embedding_model` that produced it); a chunk's composite foreign key keeps it in its document's clinic.
 - Better Auth 1.7.30, email and password only, no plugins except `nextCookies`. Real sign-up and log-in are on only
   with `SIGNUP_ENABLED=true` (`src/lib/signup.ts`). Otherwise (the default) the deployment is demo-only: the login and
   sign-up forms submit nothing and open a notice with "Enter the demo", the server actions refuse, and
