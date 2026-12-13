@@ -128,8 +128,13 @@ The repository carries its own AI harness, so the next Claude Code session start
 - **Hooks** ([`.claude/settings.json`](.claude/settings.json)): lint, typecheck, i18n check and tests run
   before every `git commit` (a failure blocks it); editing the schema triggers a reminder to generate and
   review a migration; reading or writing real `.env` files is blocked.
-- **Subagent** [`migration-reviewer`](.claude/agents/migration-reviewer.md): reviews each migration for
-  data loss, tenant isolation, money types and read-only-role grants.
+- **Subagents** (`.claude/agents/`), read-only reviewers that report a verdict:
+  - [`migration-reviewer`](.claude/agents/migration-reviewer.md): reviews each migration for data loss, tenant
+    isolation, money types and read-only-role grants.
+  - [`security-reviewer`](.claude/agents/security-reviewer.md): reviews a PR against the security rules (tenancy,
+    rate limits and quotas, assistant caps, CSP, secrets, exact pins, demo-only auth, read-only role).
+  - [`eval-reviewer`](.claude/agents/eval-reviewer.md): runs the assistant unit tests and, with a real API key, the
+    evals, then compares them with the previous run and explains each regression. It never evals the mock.
 - **Skills** (`.claude/skills/`), step-by-step recipes for the repetitive changes that have project rules:
   - [`seed-data`](.claude/skills/seed-data/SKILL.md): change the fictitious demo data without breaking the evals.
   - [`add-assistant-tool`](.claude/skills/add-assistant-tool/SKILL.md): add a read-only assistant tool pinned to
