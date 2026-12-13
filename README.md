@@ -3,7 +3,7 @@
 Finance and admin for small clinics, with an AI assistant that answers questions about the clinic's money
 and shows where every number came from.
 
-**Live demo:** _coming soon_ (one click, no sign-up: "Try the demo")
+**Live demo:** [clinicflow-zeta-nine.vercel.app](https://clinicflow-zeta-nine.vercel.app/) (one click, no sign-up: "Try the demo")
 
 ![Overview](docs/screenshots/dashboard.png)
 
@@ -131,7 +131,8 @@ Next.js 16 · React 19 · TypeScript (strict) · Tailwind 4 · next-intl · Driz
 Better Auth 1.7.30 · Stripe · Python 3.12 · FastAPI · Anthropic SDK · Vitest · pytest · Biome · Ruff · Vercel.
 
 Every dependency is pinned to an exact, current, advisory-free version: see
-[docs/dependencies.md](docs/dependencies.md). CI runs `npm audit`, `pip-audit`, bandit and gitleaks in a `security` job; Dependabot is on.
+[docs/dependencies.md](docs/dependencies.md). CI checks the exact pins (`npm run deps:check`) and runs `npm audit`, `pip-audit`, bandit and gitleaks in a
+`security` job; Dependabot is on.
 
 ## How it was built with Claude Code
 
@@ -366,7 +367,9 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs three jobs on e
 
 - `web`: Biome, tsc, i18n check, migrations, Vitest against Postgres 18, and `next build`.
 - `assistant`: Ruff, then migrations, seed and pytest against Postgres with the read-only role.
-- `security`: `npm audit`, `pip-audit`, bandit and a gitleaks scan of the whole git history.
+- `security`: the exact-pin check (`npm run deps:check`: exact npm and Python pins, hash-locked
+  `requirements*.txt`, every dependency recorded in `docs/dependencies.md`), `npm audit`, `pip-audit`, bandit and a
+  gitleaks scan of the whole git history.
 
 A separate `Docs` workflow ([`docs.yml`](.github/workflows/docs.yml), `npm run docs:check`) enforces the
 definition of done: a pull request that changes code, schema, scripts, dependencies, env vars, CI or the Claude Code
@@ -423,8 +426,10 @@ The collection agent cases are in
 | 23  | `reminders_cover_overdue_patients` | Draft reminders (English)    | one draft for exactly each patient with an overdue charge; each overdue total = SQL; no draft dropped by the grounding checks; first name; no fees or legal threats; database unchanged |
 | 24  | `reminders_portuguese`             | Draft reminders (Portuguese) | the same, with every amount written in reais                                                                                                                                            |
 
-**Status:** the suite has not yet been run against the real Claude API, because the project has no Anthropic key
-yet. There are no results to report; CI covers the same plumbing with the mock model and unit tests.
+**Status:** the suite has not been run against the real Claude API. The public demo runs without an Anthropic key
+by design (Ask AI, the monthly report and the collection agent use the labeled mocks), so there are no eval results
+to report; CI covers the same plumbing with the mock model and unit tests. Anyone with a key can run
+`npm run evals` against a local database.
 
 ## Data and security
 
@@ -437,4 +442,5 @@ yet. There are no results to report; CI covers the same plumbing with the mock m
   quotas per clinic, and daily and per-question caps on the assistant. Sign-up is off unless `SIGNUP_ENABLED=true`, and then needs the Turnstile captcha.
 - "Try the demo" gives each visitor a private copy of the demo clinic (`src/server/demo-sandbox.ts`),
   deleted after two hours, so no visitor can change what the next one sees.
-- CI `security` job: `npm audit`, `pip-audit`, bandit and a gitleaks scan of the whole git history.
+- CI `security` job: exact dependency pins (`npm run deps:check`), `npm audit`, `pip-audit`, bandit and a gitleaks
+  scan of the whole git history.
