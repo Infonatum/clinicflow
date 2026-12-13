@@ -2,6 +2,8 @@ import os
 from dataclasses import dataclass
 from urllib.parse import quote, urlsplit, urlunsplit
 
+from .router import COMPLEX, DEFAULT_SIMPLE_MODEL, SIMPLE
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -15,6 +17,14 @@ class Settings:
     # No ANTHROPIC_API_KEY: answer with the scripted model in mock_model.py (ASSISTANT_MOCK=false turns it off).
     mock: bool = False
     available: bool = True
+    # Model routing (assistant/router.py): single-lookup questions go to simple_model, the rest to `model`.
+    routing: bool = True
+    simple_model: str = DEFAULT_SIMPLE_MODEL
+
+    @property
+    def routes(self) -> dict[str, str]:
+        """The routing table: route name -> model."""
+        return {SIMPLE: self.simple_model, COMPLEX: self.model}
 
 
 def readonly_database_url(env: dict[str, str]) -> str:
@@ -49,4 +59,6 @@ def load_settings() -> Settings:
         model=os.environ.get("ASSISTANT_MODEL", "claude-opus-5-5"),
         mock=mode == "mock",
         available=mode != "off",
+        routing=os.environ.get("ASSISTANT_ROUTING", "on").lower() not in ("off", "false", "0"),
+        simple_model=os.environ.get("ASSISTANT_MODEL_SIMPLE", DEFAULT_SIMPLE_MODEL),
     )
