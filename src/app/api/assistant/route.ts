@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { localeContext } from "@/i18n/server";
-import { usageColumns, usageSchema } from "@/lib/ai-usage";
+import { routeSchema, usageColumns, usageSchema } from "@/lib/ai-usage";
 import { assistantResponseSchema } from "@/lib/assistant-schema";
 import { hashIp, signAssistantToken } from "@/lib/assistant-token";
 import { auth } from "@/lib/auth";
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
         toolCalls: valid.data.tool_calls,
         ...usageColumns(usage.success ? usage.data : undefined),
         model: typeof data?.model === "string" ? data.model.slice(0, 100) : null,
-        route: typeof data?.route === "string" ? data.route.slice(0, 20) : null,
+        route: routeSchema.safeParse(data?.route).data ?? null,
         latencyMs: typeof data?.latency_ms === "number" ? data.latency_ms : null,
       })
       .where(eq(ar.id, row.id));

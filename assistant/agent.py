@@ -64,6 +64,7 @@ class Result(Usage):
     route: str = ""  # router.SIMPLE, COMPLEX or ESCALATED; empty when routing is off or the mock answers
     # True when the final answer parsed and every figure matched a tool result.
     verified: bool = False
+    rounds: int = 0  # model calls so far, across an escalation (at most MAX_ROUNDS per question)
 
 
 def _error_answer(text: str) -> Answer:
@@ -144,8 +145,8 @@ class Assistant:
     ) -> Result:
         """The tool loop shared by questions and reports: tools pinned to ctx.clinic_id, figures verified.
 
-        `llm` is the model (default: settings.model). `carry` continues an earlier run's usage, tool calls and
-        latency, so the per-question caps hold across an escalation."""
+        `llm` is the model (default: settings.model). `carry` continues an earlier run's usage, tool calls, rounds
+        and latency, so the per-question caps (output tokens, tool calls, rounds) hold across an escalation."""
         llm = llm or self.settings.model
         result = carry or Result(answer=error(""), model=llm)
         result.answer, result.verified = error(""), False
@@ -156,7 +157,8 @@ class Assistant:
         retried = False
 
         with connect(self.settings.database_url) as conn:
-            for _ in range(MAX_ROUNDS):
+            for _ in range(MAX_ROUNDS - result.rounds):
+                result.rounds += 1
                 if result.output_tokens >= self.settings.max_output_tokens_per_question:
                     result.answer = error("This question needs too much work. Please ask a narrower question.")
                     break

@@ -34,7 +34,7 @@
 ## Simulated before and after
 
 `npm run cost:simulate` (`scripts/simulate-cost.sh`, `assistant/evals/simulate_cost.py`) reseeds the demo with the
-evals' frozen date. It then runs the 17 eval questions, 5 monthly reports and 2 collection-agent runs (English and
+evals' frozen date, so run it on a local or CI database, never against production. It then runs the 17 eval questions, 5 monthly reports and 2 collection-agent runs (English and
 Portuguese) through the real loops, tools, router and prompts, with the mock model in place of Claude. It records
 each request as the API would receive it. Run on 2026-12-13:
 
@@ -83,7 +83,13 @@ the simple route rests on four things:
 - escalation to the main model
 - `ASSISTANT_ROUTING=off` as a switch
 
-With a key, run `npm run evals` with routing on and off. Compare the stored `route`, cache and cost columns per
+Known limits of the safety net: escalation catches answers whose figures fail verification and refusals, not a
+wrong answer that passes them. An answer with no figures (a list of patients) passes, and so does a figure that is
+the sum or difference of two returned values from the wrong period. An escalated run starts its tool loop again
+inside the remaining budget, so if the small model used every tool call, the main model's answer comes back
+unverified and marked low confidence (it fails safe). In the evals, 14 of the 17 questions go to the small model.
+
+With a key, run `npm run evals` with routing on and off. The log prints each case's route. Compare the stored `route`, cache and cost columns per
 route, and add real latency.
 
 ## Notes

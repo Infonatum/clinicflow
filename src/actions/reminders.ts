@@ -41,7 +41,7 @@ export async function suggestReminders(): Promise<ReminderRunResult> {
     question: "[collection agent] draft payment reminders",
     toolCalls: res?.tool_calls ?? null,
     ...usageColumns(res?.usage),
-    model: res?.model ?? null,
+    model: res?.model?.slice(0, 100) ?? null,
     latencyMs: res?.latency_ms ?? null,
   });
   if (!res) return { ok: false, error: "assistant.error" };

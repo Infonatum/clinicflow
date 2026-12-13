@@ -221,7 +221,7 @@ export const assistantRequests = pgTable(
     outputTokens: integer("output_tokens"),
     ...cacheUsage(),
     model: text("model"), // the model that answered (the last one, if the question was escalated)
-    route: text("route"), // the router's choice: "simple" or "complex" (assistant/router.py)
+    route: text("route"), // "simple", "complex" or "escalated" (assistant/router.py); null without routing
     latencyMs: integer("latency_ms"),
     createdAt: createdAt(),
   },
