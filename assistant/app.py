@@ -60,7 +60,7 @@ def ask(body: Question, x_assistant_token: str = Header(default="")) -> dict:
     return {
         "answer": result.answer.model_dump(),
         "tool_calls": result.tool_calls,
-        "usage": {"input_tokens": result.input_tokens, "output_tokens": result.output_tokens},
+        "usage": result.usage(),
         "latency_ms": result.latency_ms,
         "model": result.model,
         "mock": settings.mock,
@@ -84,7 +84,7 @@ def report(body: ReportRequest, x_assistant_token: str = Header(default="")) -> 
     return {
         "report": result.answer.model_dump(),
         "tool_calls": result.tool_calls,
-        "usage": {"input_tokens": result.input_tokens, "output_tokens": result.output_tokens},
+        "usage": result.usage(),
         "latency_ms": result.latency_ms,
         "model": result.model,
         "mock": settings.mock,

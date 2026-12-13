@@ -1,5 +1,6 @@
 """The cached prefix (tools + fixed instructions) must not change with the date, language or currency."""
 
+import json
 from contextlib import contextmanager
 from types import SimpleNamespace
 
@@ -61,3 +62,34 @@ def test_mock_models_read_the_same_values_from_the_blocks():
     text = system_text(blocks)
     assert "Brazilian Portuguese" in text and "Currency: BRL" in text and "Today is 2026-12-10" in text
     assert system_text("plain") == "plain"
+
+
+def test_cache_breakpoints_sit_after_the_stable_prefix(monkeypatch):
+    sent = _capture(monkeypatch, EN)
+    fixed, context = sent["system"]
+    # Breakpoint 1: the end of the fixed block caches tools + fixed instructions.
+    assert fixed["cache_control"] == {"type": "ephemeral"}
+    assert "cache_control" not in context
+    # Breakpoint 2: automatic, on the last block of every request (the tool loop's growing history).
+    assert sent["cache_control"] == {"type": "ephemeral"}
+    # Nothing before breakpoint 1 depends on the request: no date, clinic or language.
+    prefix = json.dumps(sent["tools"]) + fixed["text"]
+    for value in ("2026-12-10", "c1", "USD", "English"):
+        assert value not in prefix
+
+
+def test_result_adds_cache_usage_across_rounds():
+    result = agent.Result(answer=None)
+    for write, read in ((1800, 0), (0, 2100)):
+        usage = SimpleNamespace(
+            input_tokens=50, output_tokens=200, cache_creation_input_tokens=write, cache_read_input_tokens=read
+        )
+        result.add_usage(SimpleNamespace(usage=usage))
+    # The mock models report no cache fields: they count as zero.
+    result.add_usage(SimpleNamespace(usage=SimpleNamespace(input_tokens=1, output_tokens=1)))
+    assert result.usage() == {
+        "input_tokens": 101,
+        "output_tokens": 401,
+        "cache_creation_input_tokens": 1800,
+        "cache_read_input_tokens": 2100,
+    }
