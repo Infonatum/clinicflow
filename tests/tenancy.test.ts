@@ -96,6 +96,33 @@ describe.skipIf(!enabled)("tenant isolation and charge rules", () => {
     expect(await count()).toBe(0);
   });
 
+  it("a failed embedding saves nothing and keeps the old text and chunks", async () => {
+    const doc = { title: "Deposits", locale: "en" as const, body: "A deposit is required for packages." };
+    const { id } = await data.saveClinicDocument(a, doc);
+    const before = await db
+      .select()
+      .from(schema.clinicDocumentChunks)
+      .where(eq(schema.clinicDocumentChunks.documentId, id));
+    const saved = process.env.EMBEDDING_PROVIDER;
+    process.env.EMBEDDING_PROVIDER = "voyage"; // no VOYAGE_API_KEY in tests: the embedder refuses
+    try {
+      await expect(data.saveClinicDocument(a, { ...doc, body: "Changed." }, id)).rejects.toMatchObject({
+        key: "errors.embedding",
+      });
+      await expect(data.saveClinicDocument(a, { ...doc, title: "New one" })).rejects.toMatchObject({
+        key: "errors.embedding",
+      });
+    } finally {
+      if (saved === undefined) delete process.env.EMBEDDING_PROVIDER;
+      else process.env.EMBEDDING_PROVIDER = saved;
+    }
+    expect((await data.getClinicDocument(a, id)).body).toBe(doc.body);
+    expect(
+      await db.select().from(schema.clinicDocumentChunks).where(eq(schema.clinicDocumentChunks.documentId, id)),
+    ).toEqual(before);
+    expect((await data.listClinicDocuments(a)).map((d) => d.title)).not.toContain("New one");
+  });
+
   it("payments settle charges, refuse overpay and block patient deletion", async () => {
     const charge = await data.createCharge(a, {
       patientId: patientA,

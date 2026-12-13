@@ -121,6 +121,23 @@ export function patientInput(locale: Locale, today: string) {
 const amount = z.number().int().positive("errors.amount").max(MAX_AMOUNT_CENTS, "errors.amount");
 const isoDate = z.string().refine(isIsoDate, "errors.date");
 
+// Policy documents (Settings): the limits match the CHECK constraints of clinic_documents (migration 0008).
+export const DOCUMENT_TITLE_MAX = 120;
+export const DOCUMENT_BODY_MAX = 8_000;
+
+export const documentInput = z.object({
+  title: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\s+/g, " "))
+    .pipe(z.string().min(1, "errors.required").max(DOCUMENT_TITLE_MAX, "errors.tooLong")),
+  locale: z.enum(["en", "pt"], "errors.required"),
+  body: z
+    .string()
+    .transform((v) => v.replace(/\r\n?/g, "\n").trim())
+    .pipe(z.string().min(1, "errors.required").max(DOCUMENT_BODY_MAX, "errors.tooLong")),
+});
+
 export const chargeInput = z.object({
   patientId: z.string().min(1),
   description: z.string().trim().min(1, "errors.required").max(200, "errors.tooLong"),

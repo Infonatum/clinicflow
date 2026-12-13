@@ -297,7 +297,8 @@
     "demoReadOnly": "Isto não está disponível na conta de demonstração.",
     "notFound": "Não encontrado.",
     "generic": "Algo deu errado. Tente de novo.",
-    "clinicName": "Use de 2 a 120 caracteres."
+    "clinicName": "Use de 2 a 120 caracteres.",
+    "embedding": "Não foi possível indexar o documento agora. Nada foi salvo; tente de novo em instantes."
   },
   "mockCheckout": {
     "banner": "Checkout simulado (demonstração). O Stripe não está conectado e nenhum dinheiro é movimentado.",
@@ -349,5 +350,24 @@
     "historyNote": "Lembretes que você aprovou ou descartou. Os aprovados foram registrados como enviados (simulado neste demo).",
     "statusSent": "Enviado (simulado)",
     "statusDismissed": "Descartado"
+  },
+  "documents": {
+    "title": "Documentos de políticas",
+    "intro": "O Pergunte à IA responde perguntas sobre as regras da clínica (preços, prazos de pagamento, multas, reembolsos, formas de pagamento aceitas) a partir destes documentos, e cita o trecho usado.",
+    "add": "Adicionar documento",
+    "new": "Novo documento de política",
+    "editTitle": "Editar documento de política",
+    "docTitle": "Título",
+    "language": "Idioma",
+    "body": "Texto",
+    "passages": "Trechos",
+    "updated": "Atualizado",
+    "bodyHint": "Texto simples. Separe os assuntos com linhas em branco: cada documento é dividido em trechos de cerca de 200 palavras.",
+    "characters": "{count} / {max} caracteres",
+    "privacyHint": "Escreva apenas políticas da clínica. Não inclua nomes de pacientes, informações de saúde nem dados pessoais.",
+    "saving": "Salvando e indexando…",
+    "empty": "Ainda não há documentos de políticas. Adicione um para o Pergunte à IA responder perguntas sobre políticas.",
+    "quotaReached": "Esta clínica atingiu o limite de {max} documentos. Exclua um para adicionar outro.",
+    "retrievalHint": "Salvar um documento o reindexa na hora. Nesta demo a busca compara palavras, não significado (recuperação demo), então use as mesmas palavras que seus pacientes usariam."
   }
 }

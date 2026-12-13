@@ -681,7 +681,14 @@ export async function saveClinicDocument(clinicId: string, v: DocumentValues, do
   if (documentId) await getClinicDocument(clinicId, documentId);
   else await checkQuota(clinicDocuments, clinicId, QUOTAS.documents);
   const id = documentId ?? crypto.randomUUID();
-  const rows = await buildChunkRows({ id, clinicId, title: v.title, body: v.body });
+  let rows: Awaited<ReturnType<typeof buildChunkRows>>;
+  try {
+    rows = await buildChunkRows({ id, clinicId, title: v.title, body: v.body });
+  } catch (e) {
+    // A provider outage or a missing key must not leave a half-saved document: nothing has been written yet.
+    console.error("policy document embedding failed", e instanceof Error ? e.message : e);
+    throw new RuleError("errors.embedding");
+  }
   return db.transaction(async (tx) => {
     if (documentId) {
       await tx

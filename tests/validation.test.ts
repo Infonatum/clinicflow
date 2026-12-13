@@ -5,6 +5,8 @@ import { paymentMethodsFor } from "@/lib/locale";
 import { formatMoney, parseMoneyToCents } from "@/lib/money";
 import {
   ageOn,
+  DOCUMENT_BODY_MAX,
+  documentInput,
   entryInput,
   formatPhone,
   isValidName,
@@ -137,5 +139,23 @@ describe("money and dates", () => {
     expect(passwordProblem("password123")).toBe("errors.passwordCommon");
     expect(passwordProblem("maria2026x", "maria@x.com")).toBe("errors.passwordEmail");
     expect(passwordProblem("Clinic-Flow-42")).toBeNull();
+  });
+});
+
+describe("policy document input", () => {
+  it("trims, collapses the title and normalizes line endings", () => {
+    const v = documentInput.parse({ title: "  Late   fees ", locale: "pt", body: "Line one.\r\n\r\nLine two.\r\n" });
+    expect(v).toEqual({ title: "Late fees", locale: "pt", body: "Line one.\n\nLine two." });
+  });
+
+  it("rejects empty, too long and unknown values with i18n keys", () => {
+    const bad = documentInput.safeParse({ title: " ", locale: "fr", body: "x".repeat(DOCUMENT_BODY_MAX + 1) });
+    expect(bad.success).toBe(false);
+    const messages = Object.fromEntries((bad.error?.issues ?? []).map((i) => [String(i.path[0]), i.message]));
+    expect(messages).toEqual({ title: "errors.required", locale: "errors.required", body: "errors.tooLong" });
+    expect(documentInput.safeParse({ title: "T".repeat(121), locale: "en", body: "ok" }).success).toBe(false);
+    expect(documentInput.safeParse({ title: "T", locale: "en", body: "x".repeat(DOCUMENT_BODY_MAX) }).success).toBe(
+      true,
+    );
   });
 });

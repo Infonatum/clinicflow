@@ -6,7 +6,7 @@ import { z } from "zod";
 import { currentLocale, localeContext } from "@/i18n/server";
 import { requireSession } from "@/lib/auth";
 import { parseMoneyToCents } from "@/lib/money";
-import { chargeInput, entryInput, patientInput } from "@/lib/validation";
+import { chargeInput, documentInput, entryInput, patientInput } from "@/lib/validation";
 import * as data from "@/server/data";
 import { hit, LIMITS } from "@/server/rate-limit";
 import { type ActionResult, fromZod, str } from "./result";
@@ -170,5 +170,40 @@ export async function saveSettings(_: ActionResult, form: FormData): Promise<Act
     return { ok: false, fieldErrors: { name: name ? "errors.clinicName" : "errors.required" } };
   await data.renameClinic(clinicId, name);
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- policy documents
+/**
+ * Creates or replaces a policy document; the data layer re-chunks and re-embeds it. Allowed in demo sandboxes, which
+ * are private and disposable, so a visitor can change a policy and ask Ask AI about it. Counts as one write.
+ */
+export async function saveDocument(_: ActionResult, form: FormData): Promise<ActionResult> {
+  const session = await writer();
+  if (!session) return TOO_MANY;
+  const parsed = documentInput.safeParse({
+    title: str(form, "title"),
+    locale: str(form, "locale"),
+    body: str(form, "body"),
+  });
+  if (!parsed.success) return fromZod(parsed.error);
+  try {
+    await data.saveClinicDocument(session.clinicId, parsed.data, str(form, "id") || undefined);
+  } catch (e) {
+    return ruleError(e);
+  }
+  revalidatePath("/settings");
+  redirect("/settings#policy-documents");
+}
+
+export async function removeDocument(id: string): Promise<ActionResult> {
+  const session = await writer();
+  if (!session) return TOO_MANY;
+  try {
+    await data.deleteClinicDocument(session.clinicId, z.string().min(1).parse(id));
+  } catch (e) {
+    return ruleError(e);
+  }
+  revalidatePath("/settings");
   return { ok: true };
 }

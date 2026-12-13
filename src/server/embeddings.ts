@@ -20,6 +20,11 @@ export type Embedder = {
   embed(texts: string[], inputType: "query" | "document"): Promise<number[][]>;
 };
 
+/** True when documents are embedded by the mock (demo retrieval), the default without a Voyage key. */
+export function usesMockEmbedding(env: Record<string, string | undefined> = process.env): boolean {
+  return (env.EMBEDDING_PROVIDER || (env.VOYAGE_API_KEY ? "voyage" : "mock")).toLowerCase() === "mock";
+}
+
 export function embedderFromEnv(env: Record<string, string | undefined> = process.env): Embedder {
   const key = env.VOYAGE_API_KEY ?? "";
   const provider = (env.EMBEDDING_PROVIDER || (key ? "voyage" : "mock")).toLowerCase();
