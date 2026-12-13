@@ -28,7 +28,10 @@ if (role) {
   }
   await client.unsafe(`GRANT USAGE ON SCHEMA public TO ${role}`);
   await client.unsafe(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${role}`);
-  await client.unsafe(`GRANT SELECT ON clinics, patients, charges, cash_entries TO ${role}`);
+  await client.unsafe(`GRANT SELECT ON clinics, patients, charges, cash_entries, clinic_document_chunks TO ${role}`);
+  // Policy documents: only the columns search_clinic_docs needs to name a source. Never `body`: the assistant reads
+  // retrieved chunks, not whole documents. (The REVOKE above also clears column grants, so this stays idempotent.)
+  await client.unsafe(`GRANT SELECT (id, clinic_id, title, locale) ON clinic_documents TO ${role}`);
 }
 await client.end();
 console.log("Migrations applied");
