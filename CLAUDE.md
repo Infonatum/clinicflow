@@ -16,7 +16,10 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 - Embeddings (`assistant/embeddings.py` for questions, `src/server/embeddings.ts` for documents): `EMBEDDING_PROVIDER`
   is `voyage` (REST, `VOYAGE_MODEL` default `voyage-4`, no SDK) only with `VOYAGE_API_KEY`; otherwise a deterministic
   hashed bag of words (`mock-hash-v1`, `src/lib/mock-embedding.ts`), the demo's real path, labeled demo retrieval. The
-  Python and TypeScript mocks must stay identical: `tests/fixtures/mock-embeddings.json` pins both.
+  Python and TypeScript mocks must stay identical: `tests/fixtures/mock-embeddings.json` pins both. Saving a document
+  (`saveClinicDocument` in `data.ts`, `buildChunkRows` in `src/server/document-chunks.ts`) re-chunks it
+  (`src/lib/chunking.ts`: about 300 tokens, 50 overlap, paragraphs then sentences) and embeds "title + chunk", then
+  replaces document and chunks in one transaction.
 - Better Auth 1.7.30, email and password only, no plugins except `nextCookies`. Real sign-up and log-in are on only
   with `SIGNUP_ENABLED=true` (`src/lib/signup.ts`). Otherwise (the default) the deployment is demo-only: the login and
   sign-up forms submit nothing and open a notice with "Enter the demo", the server actions refuse, and
@@ -87,7 +90,8 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 - Every data access goes through `src/server/data.ts` and takes `clinicId` from the session
   (`requireSession()`), never from the request body. Add a case to `tests/tenancy.test.ts` for any new query
   (clinic B must not read, edit or charge clinic A's rows).
-- New inserts call `checkQuota` (`QUOTAS` in `data.ts`: patients, charges, entries, AI reports, reminders per clinic), and every write
+- New inserts call `checkQuota` (`QUOTAS` in `data.ts`: patients, charges, entries, AI reports, reminders and policy documents
+  per clinic), and every write
   server action is rate-limited per clinic (`LIMITS.writesPerClinic`).
 - Server actions return `ActionResult` from `src/actions/result.ts` and validate input with zod
   (`src/lib/validation.ts`).
