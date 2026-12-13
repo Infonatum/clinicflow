@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from .auth_token import Context
 from .config import Settings
 from .db import connect
+from .mock_model import MockAnthropic
 from .schema import ANSWER_SCHEMA, Answer
 from .tools import TOOL_DEFINITIONS, ToolError, dumps, numbers_in, run_tool
 
@@ -74,7 +75,7 @@ def _derivable(value: int, seen: set[int]) -> bool:
 
 
 class Assistant:
-    def __init__(self, settings: Settings, client: anthropic.Anthropic | None = None):
+    def __init__(self, settings: Settings, client: anthropic.Anthropic | MockAnthropic | None = None):
         self.settings = settings
         self.client = client or anthropic.Anthropic(max_retries=2, timeout=50.0)
 

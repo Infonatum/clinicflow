@@ -214,7 +214,8 @@
     "unavailable": "O assistente não está configurado.",
     "remaining": "{count} perguntas restantes nesta hora",
     "launcher": "Pergunte à IA",
-    "close": "Fechar"
+    "close": "Fechar",
+    "mockNotice": "Resposta de demonstração: nenhum modelo de IA está conectado, então um assistente roteirizado usou as mesmas ferramentas de leitura nos seus dados."
   },
   "settings": {
     "title": "Configurações",

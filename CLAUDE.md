@@ -14,7 +14,9 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   links open a simulated checkout (`src/lib/mock-checkout.ts`, `/pay/mock/[session]`) that settles the charge through
   `recordStripePayment`, like the webhook; `STRIPE_MOCK=false` turns it off. A real key always disables the mock.
 - Python 3.12 FastAPI service in `assistant/` (served at `/api/py/*`, Vercel function `api/index.py`):
-  Claude tool loop with structured JSON output, read-only Postgres role.
+  Claude tool loop with structured JSON output, read-only Postgres role. Without `ANTHROPIC_API_KEY` the loop runs a
+  scripted mock model (`assistant/mock_model.py`) over the same tools, labeled in the UI; `ASSISTANT_MOCK=false`
+  turns it off. A real key always disables the mock. Evals still need a real key: never point them at the mock.
 - Vercel: the build runs `db:migrate` first; a daily cron (`/api/cron/reset-demo`, Bearer `CRON_SECRET`) reseeds
   the template demo clinics, deletes expired sandboxes and prunes rate-limit rows.
 

@@ -214,7 +214,8 @@
     "unavailable": "The assistant is not configured.",
     "remaining": "{count} questions left this hour",
     "launcher": "Ask AI",
-    "close": "Close"
+    "close": "Close",
+    "mockNotice": "Demo answer: no AI model is connected, so a scripted assistant ran the same read-only tools on your data."
   },
   "settings": {
     "title": "Settings",
