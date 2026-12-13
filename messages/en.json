@@ -298,7 +298,9 @@
     "notFound": "Not found.",
     "generic": "Something went wrong. Please try again.",
     "clinicName": "Use 2 to 120 characters.",
-    "embedding": "The document could not be indexed right now. Nothing was saved; try again in a moment."
+    "embedding": "The document could not be indexed right now. Nothing was saved; try again in a moment.",
+    "embeddingLimit": "Too many document saves for now. Try again in an hour.",
+    "invalidText": "This text contains characters that can't be saved."
   },
   "mockCheckout": {
     "banner": "Simulated checkout (demo). Stripe is not connected and no money moves.",

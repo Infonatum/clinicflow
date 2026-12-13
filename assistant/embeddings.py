@@ -143,9 +143,12 @@ def _voyage(texts: list[str], input_type: str, model: str, api_key: str) -> list
     try:
         with urllib.request.urlopen(request, timeout=15) as response:  # nosec B310 # noqa: S310 - fixed https URL
             data = json.load(response)
-    except OSError as exc:
+    except (OSError, ValueError) as exc:  # network, HTTP status, or a body that is not JSON
         raise EmbeddingError("embedding request failed") from exc
-    vectors = [row["embedding"] for row in sorted(data.get("data", []), key=lambda r: r["index"])]
+    try:
+        vectors = [list(row["embedding"]) for row in sorted(data["data"], key=lambda r: r["index"])]
+    except (KeyError, TypeError) as exc:
+        raise EmbeddingError("unexpected embedding response") from exc
     if len(vectors) != len(texts) or any(len(v) != EMBEDDING_DIMENSIONS for v in vectors):
         raise EmbeddingError("unexpected embedding response")
     return vectors

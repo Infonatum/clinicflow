@@ -27,6 +27,10 @@ export const LIMITS = {
   aiReportsPerClinic: { max: 5, windowSeconds: 3600 },
   // Collection agent runs ("Suggest reminders"). Each run also counts as one assistant question above.
   reminderRunsPerClinic: { max: 10, windowSeconds: 3600 },
+  // Saving a policy document embeds its chunks. With a Voyage key that is a paid call (about 2.5k tokens for a full
+  // document), so it gets its own caps; the default mock embedding is free and only the writes limit applies.
+  documentEmbedsPerClinic: { max: 20, windowSeconds: 3600 },
+  documentEmbedsGlobalPerDay: { max: 300, windowSeconds: 86400 },
 } satisfies Record<string, Limit>;
 
 function keyOf(parts: string[]): string {
@@ -60,6 +64,14 @@ export async function hit(parts: string[], limit: Limit, now = Date.now()): Prom
 export async function hitAll(checks: [string[], Limit][]): Promise<boolean> {
   const results = await Promise.all(checks.map(([parts, limit]) => hit(parts, limit)));
   return results.every(Boolean);
+}
+
+/** Counts one paid document embedding (a save with Voyage) against the clinic's and the global daily cap. */
+export async function consumeDocumentEmbedding(clinicId: string): Promise<boolean> {
+  return hitAll([
+    [["document-embeds", clinicId], LIMITS.documentEmbedsPerClinic],
+    [["document-embeds-global"], LIMITS.documentEmbedsGlobalPerDay],
+  ]);
 }
 
 /** Drops windows that ended more than a day ago (called by the daily cron). */
