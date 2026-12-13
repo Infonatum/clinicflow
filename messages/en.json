@@ -225,7 +225,9 @@
     "launcher": "Ask AI",
     "close": "Close",
     "mockNotice": "Demo answer: no AI model is connected, so a scripted assistant ran the same read-only tools on your data.",
-    "signedOut": "Your session has ended. Please log in again."
+    "signedOut": "Your session has ended. Please log in again.",
+    "sources": "Sources",
+    "demoRetrieval": "Demo retrieval: passages were matched by shared words (no embedding model is connected)."
   },
   "aiReport": {
     "tab": "AI Summary",

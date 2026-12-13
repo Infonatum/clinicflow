@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, Send } from "lucide-react";
+import { CheckCircle2, CircleAlert, FileText, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { type AssistantResponse, assistantResponseSchema } from "@/lib/assistant-schema";
@@ -116,6 +116,25 @@ export function AssistantChat() {
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+              {turn.response.answer.sources.length > 0 && (
+                <div>
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">{t("sources")}</h3>
+                  <ul className="space-y-1 text-sm">
+                    {turn.response.answer.sources.map((s) => (
+                      <li key={s.chunk_id} className="flex items-center gap-2">
+                        <FileText className="size-3.5 shrink-0 text-zinc-400" aria-hidden />
+                        <span className="text-zinc-800">{s.title}</span>
+                        <code className="truncate text-[11px] text-zinc-400" title={s.chunk_id}>
+                          {s.chunk_id.slice(0, 8)}
+                        </code>
+                      </li>
+                    ))}
+                  </ul>
+                  {turn.response.retrieval === "demo" && (
+                    <p className="mt-2 text-[11px] text-zinc-500">{t("demoRetrieval")}</p>
+                  )}
                 </div>
               )}
               {turn.response.answer.table.columns.length > 0 && (

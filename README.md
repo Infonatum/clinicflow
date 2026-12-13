@@ -82,6 +82,8 @@ flowchart LR
   `cash_entries` and `clinic_document_chunks`, plus the title columns of `clinic_documents` (never a document's
   body), inside a read-only transaction with a statement timeout. Figures the model reports must match a tool output
   (or a sum or difference of two); otherwise the answer is retried once and then flagged as unverified.
+  Policy answers cite the document passages they used; the server keeps only citations of chunks that
+  `search_clinic_docs` returned in the same run, and passages are treated as data, never as instructions.
 - **Cost: prompt caching and model routing.** Each loop (questions, monthly report, collection agent) sends a fixed
   system block with a cache breakpoint, then a short context block (date, language, currency, month, clinic name),
   and caches each tool-loop round (`assistant/caching.py`). A rule-based router (`assistant/router.py`) sends
