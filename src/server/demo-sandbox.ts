@@ -102,6 +102,17 @@ export async function createSandbox(locale: Locale, now = new Date()) {
              input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens,
              estimated_cost_micro_usd, latency_ms, created_at
       FROM ai_reports WHERE clinic_id = ${from}`);
+    // Policy documents and their chunks, embeddings included: copying the vectors needs no embedding call, and they
+    // stay valid because the text is the same. Documents first, so the chunks' composite foreign key finds them.
+    await tx.execute(sql`
+      INSERT INTO clinic_documents (id, clinic_id, title, locale, body, created_at, updated_at)
+      SELECT ${p} || id, ${clinicId}, title, locale, body, created_at, updated_at
+      FROM clinic_documents WHERE clinic_id = ${from}`);
+    await tx.execute(sql`
+      INSERT INTO clinic_document_chunks (id, document_id, clinic_id, chunk_index, content, embedding, embedding_model,
+                                          created_at)
+      SELECT ${p} || id, ${p} || document_id, ${clinicId}, chunk_index, content, embedding, embedding_model, created_at
+      FROM clinic_document_chunks WHERE clinic_id = ${from}`);
   });
   return { email, password, clinicId };
 }
