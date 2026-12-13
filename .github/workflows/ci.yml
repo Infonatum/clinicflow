@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:18-alpine
+        image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782 # Postgres 18 + pgvector 0.8.7 (same as Neon)
         env:
           POSTGRES_USER: clinicflow
           POSTGRES_PASSWORD: clinicflow
@@ -49,7 +49,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:18-alpine
+        image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782 # Postgres 18 + pgvector 0.8.7 (same as Neon)
         env:
           POSTGRES_USER: clinicflow
           POSTGRES_PASSWORD: clinicflow

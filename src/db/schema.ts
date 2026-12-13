@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -11,7 +12,9 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
+  vector,
 } from "drizzle-orm/pg-core";
 import { PAYMENT_METHODS } from "../lib/locale";
 
@@ -304,8 +307,83 @@ export const collectionReminders = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------- policy documents (RAG)
+// The clinic's own policy texts (price list, payment terms, late fees, refunds). Ask AI answers policy questions by
+// retrieving chunks of them (assistant/tools.py search_clinic_docs), never by reading whole documents.
+export const clinicDocuments = pgTable(
+  "clinic_documents",
+  {
+    id: id(),
+    clinicId: text("clinic_id")
+      .notNull()
+      .references(() => clinics.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    locale: text("locale").notNull(), // en | pt: the language the document is written in
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("clinic_documents_clinic_idx").on(t.clinicId),
+    // Target of the chunks' composite foreign key, so a chunk can only belong to a document of its own clinic.
+    unique("clinic_documents_id_clinic_uq").on(t.id, t.clinicId),
+    check("clinic_documents_locale", sql`${t.locale} IN ('en', 'pt')`),
+    check("clinic_documents_title_length", sql`char_length(${t.title}) BETWEEN 1 AND 120`),
+    check("clinic_documents_body_length", sql`char_length(${t.body}) BETWEEN 1 AND 8000`),
+  ],
+);
+
+// The `vector` type comes from the pgvector extension, created by the hand-written migration 0007_pgvector.sql
+// (drizzle-kit does not generate CREATE EXTENSION). Keep that file if migrations are ever regenerated or squashed.
+
+/** Dimensions of every stored embedding: Voyage's voyage-4 default, and the mock embedding uses the same size. */
+export const EMBEDDING_DIMENSIONS = 1024;
+
+// Retrieval units: a few hundred tokens of one document, with its embedding. Rebuilt whenever the document is saved.
+// `embedding_model` records which model produced the vector: a query is only compared with chunks embedded by the
+// same model, because vectors from different models live in different spaces.
+export const clinicDocumentChunks = pgTable(
+  "clinic_document_chunks",
+  {
+    id: id(),
+    documentId: text("document_id").notNull(),
+    // Denormalized from the document so every search filters by clinic without a join, and the read-only role's
+    // queries stay `WHERE clinic_id = %s` like every other tool.
+    clinicId: text("clinic_id")
+      .notNull()
+      .references(() => clinics.id, { onDelete: "cascade" }),
+    chunkIndex: integer("chunk_index").notNull(),
+    content: text("content").notNull(),
+    embedding: vector("embedding", { dimensions: EMBEDDING_DIMENSIONS }).notNull(),
+    embeddingModel: text("embedding_model").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: "clinic_document_chunks_document_fk",
+      columns: [t.documentId, t.clinicId],
+      foreignColumns: [clinicDocuments.id, clinicDocuments.clinicId],
+    }).onDelete("cascade"),
+    uniqueIndex("clinic_document_chunks_document_idx_uq").on(t.documentId, t.chunkIndex),
+    // Exact search inside one clinic: a clinic has a few dozen chunks at most, so the planner can read them all.
+    index("clinic_document_chunks_clinic_model_idx").on(t.clinicId, t.embeddingModel),
+    // Approximate nearest-neighbour index for cosine distance (the `<=>` operator). HNSW filters by clinic only AFTER
+    // finding its candidates, so with many sandboxes holding the same vectors it could return fewer rows than asked:
+    // the search runs with `hnsw.iterative_scan = relaxed_order` (pgvector 0.8) so it keeps scanning until it has
+    // enough rows of this clinic. With a few dozen chunks per clinic the planner usually prefers the btree above.
+    index("clinic_document_chunks_embedding_hnsw").using("hnsw", t.embedding.op("vector_cosine_ops")),
+    check("clinic_document_chunks_index", sql`${t.chunkIndex} >= 0`),
+    check("clinic_document_chunks_content_length", sql`char_length(${t.content}) BETWEEN 1 AND 4000`),
+    // A zero vector has no direction: its cosine distance is NaN.
+    check("clinic_document_chunks_embedding_norm", sql`vector_norm(${t.embedding}) > 0`),
+    check("clinic_document_chunks_model_length", sql`char_length(${t.embeddingModel}) BETWEEN 1 AND 60`),
+  ],
+);
+
 export type Patient = typeof patients.$inferSelect;
 export type Charge = typeof charges.$inferSelect;
 export type CashEntry = typeof cashEntries.$inferSelect;
 export type CollectionReminder = typeof collectionReminders.$inferSelect;
 export type AiReportRow = typeof aiReports.$inferSelect;
+export type ClinicDocument = typeof clinicDocuments.$inferSelect;
+export type ClinicDocumentChunk = typeof clinicDocumentChunks.$inferSelect;

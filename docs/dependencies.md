@@ -65,6 +65,10 @@ Development (`requirements-dev.in`, locked with hashes in `requirements-dev.txt`
   `ghcr.io/gitleaks/gitleaks` pinned by digest
   `sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f` in `.github/workflows/ci.yml`.
   Dependabot does not track `docker run` images: bump it by hand (new tag and digest).
+- Postgres 18 with pgvector 0.8.7 for the test database: service image `pgvector/pgvector:0.8.7-pg18` pinned by
+  digest `sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782` in `.github/workflows/ci.yml` and
+  `evals.yml` (added 2026-12-13). pgvector 1.0.0 is out, but 0.8.7 is the version Neon runs in production, so CI
+  tests what production has. Bump it together with Neon.
 
 `scripts/check-deps.ts` fails CI when a `package.json` dependency, devDependency or override is not an exact
 stable version, a `requirements*.in` entry is not `==`-pinned or differs from its hashed `requirements*.txt`, a
