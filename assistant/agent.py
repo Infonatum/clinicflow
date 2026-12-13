@@ -18,6 +18,7 @@ from .auth_token import Context
 from .config import Settings
 from .db import connect
 from .mock_model import MockAnthropic
+from .pricing import estimate_micro_usd
 from .router import ESCALATED, SIMPLE, choose
 from .schema import ANSWER_SCHEMA, Answer, Figure
 from .tools import TOOL_DEFINITIONS, ToolError, dumps, numbers_in, run_tool
@@ -113,7 +114,13 @@ class Result:
             "output_tokens": self.output_tokens,
             "cache_creation_input_tokens": self.cache_creation_input_tokens,
             "cache_read_input_tokens": self.cache_read_input_tokens,
+            **self.cost(),
         }
+
+    def cost(self) -> dict[str, int]:
+        """The estimated cost (assistant/pricing.py), left out when a model's price is unknown."""
+        estimate = estimate_micro_usd(self.usage_by_model)
+        return {} if estimate is None else {"estimated_cost_micro_usd": estimate}
 
 
 def _error_answer(text: str) -> Answer:

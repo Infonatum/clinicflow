@@ -2,6 +2,7 @@
 
 import json
 from contextlib import contextmanager
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -188,3 +189,11 @@ def test_routing_off_and_the_mock_always_use_the_main_model(monkeypatch):
     scripted = Scripted({MAIN: 100})
     result = _ask(monkeypatch, "How much did we receive this month?", scripted, mock=True)
     assert result.route == "" and {c["model"] for c in scripted.calls} == {MAIN}
+
+
+def test_each_answer_reports_its_estimated_cost(monkeypatch):
+    result = _ask(monkeypatch, "How much did we receive this month?", Scripted({SMALL: 777, MAIN: 100}))
+    # 3 Haiku calls and 2 Opus calls, each 10 input + 50 output tokens.
+    haiku = 30 * Decimal("0.10") + 150 * Decimal("0.50")
+    opus = 20 * 4 + 100 * 20
+    assert result.usage()["estimated_cost_micro_usd"] == round(haiku + opus)
