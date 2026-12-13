@@ -1,4 +1,5 @@
 ---
+
 name: eval-reviewer
 description: Runs the "Ask your finances" assistant's unit tests and, when a real ANTHROPIC_API_KEY is set, its evals; compares the result with the previous run and explains each regression. Use after any change to assistant/, the demo seed (src/server/seed.ts) or the eval cases, and before opening the PR.
 tools: Read, Grep, Glob, Bash

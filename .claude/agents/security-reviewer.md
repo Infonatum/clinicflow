@@ -1,4 +1,5 @@
 ---
+
 name: security-reviewer
 description: Reviews a branch diff or pull request against ClinicFlow's non-negotiable security rules (tenancy, rate limits, quotas, assistant caps, CSP, secrets, dependency pins, demo-only auth, read-only role). Use before opening or merging any PR that touches src/, assistant/, scripts/, db/, package.json, requirements*, next.config.ts or CI.
 tools: Read, Grep, Glob, Bash
