@@ -18,6 +18,7 @@ from .auth_token import Context
 from .config import Settings
 from .db import connect
 from .mock_model import MockAnthropic
+from .router import ESCALATED, SIMPLE, choose
 from .schema import ANSWER_SCHEMA, Answer, Figure
 from .tools import TOOL_DEFINITIONS, ToolError, dumps, numbers_in, run_tool
 
@@ -90,6 +91,11 @@ class Result:
     cache_read_input_tokens: int = 0
     latency_ms: int = 0
     model: str = ""
+    route: str = ""  # router.SIMPLE, COMPLEX or ESCALATED; empty when routing is off or the mock answers
+    # True when the final answer parsed and every figure matched a tool result.
+    verified: bool = False
+    # model -> [input, output, cache write, cache read] tokens: an escalated question bills two models.
+    usage_by_model: dict[str, list[int]] = field(default_factory=dict)
 
     def add_usage(self, response: Any) -> None:
         i, o, w, r = usage_of(response)
@@ -97,6 +103,9 @@ class Result:
         self.output_tokens += o
         self.cache_creation_input_tokens += w
         self.cache_read_input_tokens += r
+        totals = self.usage_by_model.setdefault(str(getattr(response, "model", self.model)), [0, 0, 0, 0])
+        for k, n in enumerate((i, o, w, r)):
+            totals[k] += n
 
     def usage(self) -> dict[str, int]:
         return {
@@ -135,25 +144,42 @@ class Assistant:
         self.settings = settings
         self.client = client or anthropic.Anthropic(max_retries=2, timeout=50.0)
 
-    def _create(self, system: str | list[dict[str, Any]], messages: list[dict], schema: dict) -> Any:
+    def _create(self, system: str | list[dict[str, Any]], messages: list[dict], schema: dict, llm: str) -> Any:
+        extra: dict[str, Any] = {}
+        if not llm.startswith("claude-haiku"):
+            # On a policy decline the API re-runs the request on a fallback model inside the same call.
+            # Claude Haiku 5.5 has no server-side fallback: there a refused simple question escalates instead.
+            extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
         return self.client.beta.messages.create(
-            model=self.settings.model,
+            model=llm,
             max_tokens=self.settings.max_tokens,
             system=system,
             messages=messages,
             tools=TOOL_DEFINITIONS,
             cache_control=CACHE,
             output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
-            # On a policy decline the API re-runs the request on a fallback model inside the same call.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
+            **extra,
         )
 
     def ask(self, question: str, ctx: Context) -> Result:
         language = "Brazilian Portuguese" if ctx.locale == "pt" else "English"
         context = CONTEXT_PROMPT.format(language=language, currency=ctx.currency, today=ctx.today)
         system = system_blocks(SYSTEM_PROMPT, context)
-        return self.run(system, question, ctx, ANSWER_SCHEMA, Answer, _error_answer)
+        if self.settings.mock or not self.settings.routing:
+            # The scripted mock answers every question the same way: routing does not apply to it.
+            return self.run(system, question, ctx, ANSWER_SCHEMA, Answer, _error_answer)
+
+        route = choose(question, self.settings.routes)
+        result = self.run(system, question, ctx, ANSWER_SCHEMA, Answer, _error_answer, llm=route.model)
+        result.route = route.name
+        if route.name == SIMPLE and not result.verified:
+            # Safety net: the small model's answer failed verification or was refused. The main model answers
+            # again, continuing the same budget of output tokens and tool calls (the caps cover both runs).
+            result = self.run(
+                system, question, ctx, ANSWER_SCHEMA, Answer, _error_answer, llm=self.settings.model, carry=result
+            )
+            result.route = ESCALATED
+        return result
 
     def run(
         self,
@@ -163,13 +189,20 @@ class Assistant:
         schema: dict,
         model: type[Verified],
         error: Callable[[str], Verified],
+        llm: str | None = None,
+        carry: Result | None = None,
     ) -> Result:
-        """The tool loop shared by questions and reports: tools pinned to ctx.clinic_id, figures verified."""
-        started = time.monotonic()
+        """The tool loop shared by questions and reports: tools pinned to ctx.clinic_id, figures verified.
+
+        `llm` is the model (default: settings.model). `carry` continues an earlier run's usage, tool calls and
+        latency, so the per-question caps hold across an escalation."""
+        llm = llm or self.settings.model
+        result = carry or Result(answer=error(""), model=llm)
+        result.answer, result.verified = error(""), False
+        started = time.monotonic() - result.latency_ms / 1000
         messages: list[dict] = [{"role": "user", "content": prompt}]
-        result = Result(answer=error(""), model=self.settings.model)
         seen: set[int] = set()
-        tool_budget = self.settings.max_tool_calls
+        tool_budget = self.settings.max_tool_calls - len(result.tool_calls)
         retried = False
 
         with connect(self.settings.database_url) as conn:
@@ -177,7 +210,7 @@ class Assistant:
                 if result.output_tokens >= self.settings.max_output_tokens_per_question:
                     result.answer = error("This question needs too much work. Please ask a narrower question.")
                     break
-                response = self._create(system, messages, schema)
+                response = self._create(system, messages, schema, llm)
                 result.add_usage(response)
                 result.model = response.model
 
@@ -235,7 +268,8 @@ class Assistant:
                     continue
                 for f in answer.figures:
                     f.verified = _derivable(f.value, seen)
-                if any(not f.verified for f in answer.figures):
+                result.verified = all(f.verified for f in answer.figures)
+                if not result.verified:
                     answer.confidence = "low"
                 result.answer = answer
                 break
