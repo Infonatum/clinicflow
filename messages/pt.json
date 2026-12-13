@@ -42,7 +42,8 @@
     "emailTaken": "Já existe uma conta com este e-mail.",
     "tooMany": "Muitas tentativas. Aguarde um minuto e tente de novo.",
     "demoUnavailable": "A demo não está disponível agora.",
-    "demoBusy": "A demo está cheia agora. Tente de novo em alguns minutos."
+    "demoBusy": "A demo está cheia agora. Tente de novo em alguns minutos.",
+    "signupClosed": "Novas contas estão fechadas por enquanto. Experimente a demo."
   },
   "common": {
     "save": "Salvar",
