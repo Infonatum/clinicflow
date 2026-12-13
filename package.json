@@ -18,8 +18,9 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "i18n:check": "tsx scripts/check-i18n.ts",
+    "deps:check": "node scripts/check-deps.ts",
     "evals": "bash scripts/evals.sh",
-    "verify": "npm run lint && npm run typecheck && npm test && npm run i18n:check",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run i18n:check && npm run deps:check",
     "test:py": ".venv/bin/python -m pytest -q"
   },
   "dependencies": {

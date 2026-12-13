@@ -3,7 +3,7 @@
 Policy (spec §7a): every dependency is pinned to an exact version, the latest stable release at the time
 it was checked, with no known security advisories. Transitive versions are locked by `package-lock.json`
 and by the hashed `requirements.txt` / `requirements-dev.txt`. The CI `security` job runs `npm audit`, `pip-audit`,
-bandit and a gitleaks scan of the full git history on every push, and Dependabot proposes updates weekly. A bump is merged only with a clean audit and green tests.
+bandit, a gitleaks scan of the full git history and `node scripts/check-deps.ts` on every push, and Dependabot proposes updates weekly. A bump is merged only with a clean audit and green tests.
 
 Last full check: **2026-12-12** (npm registry `latest` tag, npm bulk advisory API, `npm audit`,
 `pip-audit --require-hashes`, PyPI vulnerability data). Result: 0 known vulnerabilities.
@@ -46,9 +46,18 @@ Runtime (`requirements.in`, locked with hashes in `requirements.txt`):
 | anthropic       | 2.20.0  |
 | psycopg[binary] | 3.3.10  |
 
-Development (`requirements-dev.in`, locked in `requirements-dev.txt`): uvicorn 0.56.0, pytest 9.2.0,
-ruff 0.17.7, pyyaml 6.0.4, httpx 0.29.0, mcp 2.3.0, pip-audit 2.10.1, bandit 1.9.4 (static analysis,
-added 2026-12-13: latest release, `pip-audit` clean).
+Development (`requirements-dev.in`, locked with hashes in `requirements-dev.txt`):
+
+| Package   | Version | Role                                                                  |
+| --------- | ------- | --------------------------------------------------------------------- |
+| uvicorn   | 0.56.0  | Dev server                                                            |
+| pytest    | 9.2.0   | Tests                                                                 |
+| ruff      | 0.17.7  | Lint and format                                                       |
+| pyyaml    | 6.0.4   | Eval case files                                                       |
+| httpx     | 0.29.0  | Test client                                                           |
+| mcp       | 2.3.0   | `clinicflow-demo` MCP server                                          |
+| pip-audit | 2.10.1  | Advisory scan                                                         |
+| bandit    | 1.9.4   | Static analysis (added 2026-12-13: latest release, `pip-audit` clean) |
 
 ## CI tools outside the lock files
 
@@ -56,6 +65,12 @@ added 2026-12-13: latest release, `pip-audit` clean).
   `ghcr.io/gitleaks/gitleaks` pinned by digest
   `sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f` in `.github/workflows/ci.yml`.
   Dependabot does not track `docker run` images: bump it by hand (new tag and digest).
+
+`scripts/check-deps.ts` fails CI when a `package.json` dependency, devDependency or override is not an exact
+stable version, a `requirements*.in` entry is not `==`-pinned or differs from its hashed `requirements*.txt`, a
+lock line has no `--hash`, or a direct dependency is missing from the tables above or listed with another version.
+So a bump updates the manifest, the lock and this file in the same PR. Run it locally with
+`npm run deps:check`.
 
 Regenerate the locks with `uv pip compile` (commands at the top of each `.in` file).
 
