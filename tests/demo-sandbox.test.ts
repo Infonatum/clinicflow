@@ -11,9 +11,21 @@ describe.skipIf(!process.env.DATABASE_URL)("per-visitor demo sandbox", () => {
   const template = DEMO_ACCOUNTS.en.clinicId;
 
   async function rows(clinicId: string) {
-    const n = async (t: typeof schema.patients | typeof schema.charges | typeof schema.cashEntries) =>
-      (await db.select({ n: count() }).from(t).where(eq(t.clinicId, clinicId)))[0]?.n ?? 0;
-    return [await n(schema.patients), await n(schema.charges), await n(schema.cashEntries)];
+    const n = async (
+      t:
+        | typeof schema.patients
+        | typeof schema.charges
+        | typeof schema.cashEntries
+        | typeof schema.clinicDocuments
+        | typeof schema.clinicDocumentChunks,
+    ) => (await db.select({ n: count() }).from(t).where(eq(t.clinicId, clinicId)))[0]?.n ?? 0;
+    return [
+      await n(schema.patients),
+      await n(schema.charges),
+      await n(schema.cashEntries),
+      await n(schema.clinicDocuments),
+      await n(schema.clinicDocumentChunks),
+    ];
   }
 
   beforeAll(async () => {
@@ -44,6 +56,13 @@ describe.skipIf(!process.env.DATABASE_URL)("per-visitor demo sandbox", () => {
       .from(schema.cashEntries)
       .where(eq(schema.cashEntries.clinicId, s.clinicId));
     for (const r of linked) if (r.patientId) expect(r.patientId.startsWith("sb-")).toBe(true);
+    // Policy documents come along with their embedded chunks, linked to the sandbox's own documents.
+    const chunks = await db
+      .select()
+      .from(schema.clinicDocumentChunks)
+      .where(eq(schema.clinicDocumentChunks.clinicId, s.clinicId));
+    expect(chunks.length).toBeGreaterThan(0);
+    for (const c of chunks) expect(c.documentId.startsWith("sb-")).toBe(true);
   });
 
   it("starts the sandbox with a copy of the template's AI reports", async () => {

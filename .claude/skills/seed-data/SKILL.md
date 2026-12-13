@@ -13,6 +13,11 @@ ids are in `src/lib/demo.ts`; what differs between them (names, descriptions, am
 `VARIANTS` table in the seed. The English variant must keep its exact random-draw sequence: draw anything
 Portuguese-only after the shared draws, and compare a hash of the English rows before and after a change.
 
+Each template also gets the policy documents of `src/server/seed-documents.ts` (Ask AI answers policy questions
+from them), chunked and embedded at seed time with the configured embedding provider (the mock without a key).
+They use no random draws. Keep the same slugs in both languages, keep the prompt-injection test document last, and
+when a policy eval expects a phrase, change the document and the eval case together.
+
 ## Rules
 
 - Fictitious data only, generated with Faker using the fixed seed `20261212`. Never copy names,
