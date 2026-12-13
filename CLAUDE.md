@@ -70,8 +70,11 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 - Settings holds the in-app language switch (the public landing, login and sign-up pages have their own), the
   clinic name, the password change and the policy documents (`#policy-documents`; add and edit at
   `/settings/documents/new` and `/settings/documents/[id]/edit`, actions `saveDocument` and `removeDocument` in
-  `src/actions/domain.ts`, input `documentInput`). Documents are editable in demo sandboxes. Sandbox ids contain
-  ":", so encode ids in links and decode route params. An embedding failure is `errors.embedding` and saves nothing.
+  `src/actions/domain.ts`, input `documentInput`). Documents are editable in demo sandboxes. An embedding failure
+  is `errors.embedding` and saves nothing.
+- Sandbox ids contain ":" (`sb-<token>:demo-patient-18`), which reaches a route param percent-encoded. Build links to
+  `/patients/[id]` and `/settings/documents/[id]/edit` with `patientPath` / `documentEditPath` and read the param with
+  `routeId` (`src/lib/route-ids.ts`); `tests/route-ids.test.ts` fails on a raw id in such a link.
 - English is en-US for US private practices (card, cash, check, ACH, Zelle / Venmo, HSA / FSA); Portuguese adds Pix
   and CPF. Each language has its own seeded demo clinic (`src/lib/demo.ts`).
 

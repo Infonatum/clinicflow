@@ -12,6 +12,7 @@ import {
   suggestReminders,
 } from "@/actions/reminders";
 import type { ActionResult } from "@/actions/result";
+import { patientPath } from "@/lib/route-ids";
 import { REMINDER_MAX } from "@/lib/validation";
 import { useFormat } from "./format";
 import { Badge, Empty } from "./ui";
@@ -90,7 +91,7 @@ function ReminderCard({ row }: { row: DraftRow }) {
     <article className="card space-y-3">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <Link href={`/patients/${row.patientId}`} className="font-semibold text-brand-800 hover:underline">
+          <Link href={patientPath(row.patientId)} className="font-semibold text-brand-800 hover:underline">
             {row.patientName}
           </Link>
           <p className="text-sm text-zinc-500">
@@ -182,7 +183,7 @@ export function ReminderHistory({ rows }: { rows: HistoryRow[] }) {
               ) : (
                 <Badge>{t("statusDismissed")}</Badge>
               )}
-              <Link href={`/patients/${h.patientId}`} className="font-medium hover:underline">
+              <Link href={patientPath(h.patientId)} className="font-medium hover:underline">
                 {h.patientName}
               </Link>
               <span className="text-zinc-500">{f.money(h.overdueCents)}</span>

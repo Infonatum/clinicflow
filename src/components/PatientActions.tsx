@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { archivePatient, removePatient } from "@/actions/domain";
+import { patientPath } from "@/lib/route-ids";
 
 export function PatientActions({ id, archived, canDelete }: { id: string; archived: boolean; canDelete: boolean }) {
   const t = useTranslations();
@@ -12,7 +13,7 @@ export function PatientActions({ id, archived, canDelete }: { id: string; archiv
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Link href={`/patients/${id}/edit`} className="btn-secondary">
+      <Link href={patientPath(id, "edit")} className="btn-secondary">
         <Pencil className="size-4" aria-hidden /> {t("common.edit")}
       </Link>
       <button

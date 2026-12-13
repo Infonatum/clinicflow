@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { removeDocument } from "@/actions/domain";
+import { documentEditPath } from "@/lib/route-ids";
 
 export function DocumentActions({ id, title }: { id: string; title: string }) {
   const t = useTranslations();
@@ -12,11 +13,7 @@ export function DocumentActions({ id, title }: { id: string; title: string }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="flex items-center justify-end gap-1">
-      <Link
-        href={`/settings/documents/${encodeURIComponent(id)}/edit`}
-        className="btn-ghost px-2"
-        aria-label={`${t("common.edit")}: ${title}`}
-      >
+      <Link href={documentEditPath(id)} className="btn-ghost px-2" aria-label={`${t("common.edit")}: ${title}`}>
         <Pencil className="size-4" aria-hidden />
       </Link>
       <button

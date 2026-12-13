@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { formatter } from "@/lib/format";
 import type { Locale } from "@/lib/locale";
+import { patientPath } from "@/lib/route-ids";
 import type { ChargeView } from "@/server/data";
 import { CancelChargeButton, PaymentLinkButton } from "./ChargeActions";
 import { Badge } from "./ui";
@@ -42,7 +43,7 @@ export async function ChargesTable({
               <tr key={c.id}>
                 {showPatient && (
                   <td className="td font-semibold">
-                    <Link className="hover:text-brand-700" href={`/patients/${c.patientId}`}>
+                    <Link className="hover:text-brand-700" href={patientPath(c.patientId)}>
                       {c.patientName}
                     </Link>
                   </td>
