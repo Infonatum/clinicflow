@@ -47,7 +47,7 @@ from assistant.pricing import PRICES, PRICES_CHECKED
 from assistant.reminders import ReminderAgent
 from assistant.report import generate_report
 
-from .expected import DEMO, TODAY, compute
+from .expected import DEMO, TODAY, clinic_of, compute
 
 CHARS_PER_TOKEN = 4
 MIN_CACHEABLE = 512  # Claude Opus 5.5 and Claude Haiku 5.5
@@ -149,7 +149,9 @@ def simulate(ro_url: str) -> dict:
 
     for case in cases:
         locale = case.get("locale", "en")
-        ctx = Context(clinic_id=DEMO, today=TODAY, locale=locale, currency="BRL" if locale == "pt" else "USD")
+        ctx = Context(
+            clinic_id=clinic_of(case), today=TODAY, locale=locale, currency="BRL" if locale == "pt" else "USD"
+        )
         if case.get("report"):
             run, route = f"report:{case['id']}", "monthly report"
             agent = Assistant(settings, client=Recorder(MockReportAnthropic(), run, calls))
@@ -168,6 +170,7 @@ def simulate(ro_url: str) -> dict:
     cache, cache_main_only = CacheSim(), CacheSim()
     rows: dict[str, dict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
     runs_per_route: dict[str, set[str]] = defaultdict(set)
+    per_run: dict[str, dict] = {}
     for run, call in calls:
         route = routes[run]
         runs_per_route[route].add(run)
@@ -177,6 +180,10 @@ def simulate(ro_url: str) -> dict:
         # The same request with caching but without routing (every request on the main model).
         on_main = dataclasses.replace(call, model=MAIN)
         main_only = cache_main_only.request(on_main)
+        p = per_run.setdefault(run, {"route": route, "model_calls": 0, "cache_write": 0, "cache_read": 0})
+        p["model_calls"] += 1
+        p["cache_write"] += write
+        p["cache_read"] += read
         r = rows[route]
         r["calls"] += 1
         r["input"] += total_in
@@ -195,6 +202,7 @@ def simulate(ro_url: str) -> dict:
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "prices_checked": PRICES_CHECKED,
         "routes": {},
+        "runs": per_run,  # estimated tokens per eval case, e.g. to see that policy questions still read the cache
     }
     for route, r in rows.items():
         n = len(runs_per_route[route])

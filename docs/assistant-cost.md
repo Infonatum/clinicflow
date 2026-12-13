@@ -34,23 +34,29 @@
 ## Simulated before and after
 
 `npm run cost:simulate` (`scripts/simulate-cost.sh`, `assistant/evals/simulate_cost.py`) reseeds the demo with the
-evals' frozen date, so run it on a local or CI database, never against production. It then runs the 17 eval questions, 5 monthly reports and 2 collection-agent runs (English and
+evals' frozen date, so run it on a local or CI database, never against production. It then runs the 22 eval questions (5 of them policy questions that call `search_clinic_docs`), 5 monthly reports and 2 collection-agent runs (English and
 Portuguese) through the real loops, tools, router and prompts, with the mock model in place of Claude. It records
-each request as the API would receive it. Run on 2026-12-13:
+each request as the API would receive it. Run on 2026-12-13, after the policy-document tool was added:
 
 > SIMULATION - ESTIMATES ONLY. Mock model, fictitious demo data, tokens estimated at ~4 characters per token, list
 > prices checked 2026-12-13. Not real usage, cost or billing.
 
 | Route            | Runs | Model calls | Avg input tokens | Avg cache write | Avg cache read | Input cost before (USD) | With caching (USD) | Caching + routing (USD) | Input saving |
 | ---------------- | ---: | ----------: | ---------------: | --------------: | -------------: | ----------------------: | -----------------: | ----------------------: | -----------: |
-| simple           |   14 |          28 |            3,296 |             712 |          2,584 |                 0.01318 |            0.00408 |                 0.00011 |          99% |
-| complex          |    3 |           5 |            2,743 |             954 |          1,788 |                 0.01097 |            0.00301 |                 0.00513 |          53% |
-| monthly report   |    5 |          10 |            4,938 |           1,139 |          3,799 |                 0.01975 |            0.00645 |                 0.00645 |          67% |
+| simple           |   16 |          32 |            4,358 |             769 |          3,589 |                 0.01743 |            0.00456 |                 0.00013 |          99% |
+| complex          |    6 |          11 |            3,964 |             876 |          3,088 |                 0.01586 |            0.00353 |                 0.00500 |          68% |
+| monthly report   |    5 |          10 |            5,372 |           1,182 |          4,190 |                 0.02149 |            0.00675 |                 0.00675 |          69% |
 | collection agent |    2 |           4 |            1,888 |             853 |          1,035 |                 0.00755 |            0.00447 |                 0.00447 |          41% |
 
 Costs are averages per run (question, report or reminder batch) and cover input only. "Before" is the previous code:
 every request on Claude Opus 5.5, with no caching. Cache write and read are averages under caching + routing. The
-full results, output included, are written to the gitignored `.eval-runs/`.
+full results, output included, are written to the gitignored `.eval-runs/`, with a per-case breakdown under `runs`.
+
+The `search_clinic_docs` definition, the `sources` field of the answer schema and the policy rules all sit in the
+fixed, cached prefix. Together they add about 500 estimated tokens to every request (about 1,000 per two-call
+question, which is why the input averages grew), and that text is read from the cache like the rest of the prefix. Each of the five policy cases reads about 3,700 estimated tokens from the cache over its two
+model calls, the same as the finance questions. Retrieved passages are a tool result, so they are cached for the
+answer round like any other tool output.
 
 ### What the simulation shows
 
