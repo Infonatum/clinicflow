@@ -50,10 +50,10 @@ flowchart LR
   B[Browser] --> N[Next.js 16 App Router<br/>server components + server actions]
   N -->|Better Auth session| A[(Postgres / Neon)]
   N -->|Drizzle, always filtered by clinic_id| A
-  N -->|Checkout Session| S[Stripe test mode]
+  N -->|Checkout Session| S[Stripe test mode<br/>or simulated checkout without a key]
   S -->|signed webhook| N
   N -->|question + 60 s HMAC token<br/>clinic_id, locale, today| P[FastAPI assistant<br/>Vercel Python function]
-  P -->|tool loop, JSON schema output| C[Claude API]
+  P -->|tool loop, JSON schema output| C[Claude API<br/>or scripted mock model without a key]
   P -->|read-only role, SELECT on 4 tables| A
   V[Vercel cron, daily<br/>reseed templates, delete expired sandboxes] -->|Bearer secret| N
 ```
@@ -79,6 +79,7 @@ flowchart LR
   | Demo sign-in         | 5 per hour per IP                                                              |
   | Password change      | 5 per 15 minutes per user                                                      |
   | Writes               | 60 per minute per clinic; 10 payment links per 10 minutes                      |
+  | Simulated checkout   | 10 mock payments per 10 minutes per clinic (only without a Stripe key)         |
   | Rows per clinic      | 500 patients, 2,000 charges, 6,000 entries                                     |
   | Assistant (demo)     | 10 questions per hour per IP, 100 per day                                      |
   | Assistant (accounts) | 30 questions per hour per clinic                                               |
@@ -141,7 +142,10 @@ npm run dev                   # http://localhost:3000
 ```
 
 Generate local secrets with `openssl rand -base64 32` (`BETTER_AUTH_SECRET`, `ASSISTANT_TOKEN_SECRET`,
-`CRON_SECRET`, `DEMO_USER_PASSWORD`). Without a Stripe key, payment links use the simulated checkout. With a
+`CRON_SECRET`, `DEMO_USER_PASSWORD`). `.env.example` sets `SIGNUP_ENABLED=true`, so real sign-up and log-in work
+locally; without Turnstile keys the captcha is skipped outside production (Cloudflare's test keys in
+`.env.example` always pass). Remove the line to see the demo-only placeholders. Without an Anthropic key, Ask AI
+answers with the scripted mock model. Without a Stripe key, payment links use the simulated checkout. With a
 **test** key, forward webhooks with
 `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
 
@@ -194,7 +198,9 @@ npm run evals      # assistant evals: needs ANTHROPIC_API_KEY and DATABASE_URL_R
 ```
 
 Vitest covers tenancy (clinic B cannot read, edit or charge clinic A's patients, charges, entries, lists or
-reports), the demo sandbox, rate limits, row quotas, the CSP, the assistant token, validation and finance math.
+reports), the demo sandbox, rate limits, row quotas, the CSP, the assistant token, the sign-up switch and
+captcha, the simulated checkout, the site URL, validation, finance math, and that every message key used in `src`
+exists in both languages. pytest covers the assistant tools, the read-only role and the mock model.
 Database tests run when `DATABASE_URL` is set.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs three jobs on every pull request and on `main`:

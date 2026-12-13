@@ -52,7 +52,8 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 ## Conventions
 
 - Code, comments, commits and docs in English. UI text lives in `messages/en.json` and `messages/pt.json`;
-  both must have the same keys (`npm run i18n:check`). Never hardcode UI strings.
+  both must have the same keys (`npm run i18n:check`), and every key used in `src` must exist in both
+  (`tests/i18n-messages.test.ts`). Never hardcode UI strings, including form validation messages.
 - Money is integer cents everywhere. Currency, time zone, Pix, tax id (CPF) and phone format come from
   `src/lib/locale.ts`: English = USD, UTC, no Pix, no CPF; Portuguese = BRL, America/Sao_Paulo, Pix, CPF.
 - Every data access goes through `src/server/data.ts` and takes `clinicId` from the session
@@ -80,7 +81,8 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 
 - `src/server/rate-limit.ts` holds every limit (`LIMITS`), counted in Postgres (`app_rate_limits`) by fixed
   window. Better Auth does not limit server-side `auth.api` calls, so sign-in, sign-up, demo sign-in and password
-  change are limited in the server actions (`src/actions/auth.ts`). Payment links have their own limit.
+  change are limited in the server actions (`src/actions/auth.ts`). Payment links and simulated-checkout payments
+  (`src/actions/mock-checkout.ts`) have their own limits.
 - Assistant caps: a global daily cap (`ASSISTANT_DAILY_CAP`, default 300), demo caps per day and per IP, a
   per-clinic hourly cap, and per-question token limits in `assistant/config.py`. Add new paid or public
   entry points to these limits, with a test in `tests/rate-limit.test.ts` or `tests/quota.test.ts`.
@@ -109,3 +111,4 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   reminder after editing the schema, and a block on env files.
 - Subagent `migration-reviewer`: review every new migration before committing it.
 - Skill `seed-data`: how to change the demo seed without breaking the evals.
+- `next dev` may append a Next.js block to `AGENTS.md`; do not commit it (`AGENTS.md` only points here).
