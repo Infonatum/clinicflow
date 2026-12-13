@@ -15,8 +15,16 @@ Claude Code. This file only points there so the two never drift apart: add or ch
 
 ## Claude Code specifics
 
-The hooks in `.claude/settings.json`, the `migration-reviewer` subagent and the `seed-data` skill are wired into
-Claude Code. Other agents should follow the same steps by hand: run the fast checks before committing, review
-every new migration in `db/migrations` against
-[`.claude/agents/migration-reviewer.md`](.claude/agents/migration-reviewer.md), and follow [`.claude/skills/seed-data/SKILL.md`](.claude/skills/seed-data/SKILL.md) when changing demo data.
+The hooks in `.claude/settings.json`, the `migration-reviewer` subagent and the skills in `.claude/skills/` are
+wired into Claude Code. Other agents should follow the same steps by hand: run the fast checks before committing,
+review every new migration in `db/migrations` against
+[`.claude/agents/migration-reviewer.md`](.claude/agents/migration-reviewer.md), and read the matching skill before
+these changes:
+
+- demo data: [`seed-data`](.claude/skills/seed-data/SKILL.md)
+- a new assistant tool: [`add-assistant-tool`](.claude/skills/add-assistant-tool/SKILL.md)
+- an assistant eval case: [`add-eval-case`](.claude/skills/add-eval-case/SKILL.md)
+- UI text: [`add-translation`](.claude/skills/add-translation/SKILL.md)
+- a dependency: [`bump-dependency`](.claude/skills/bump-dependency/SKILL.md)
+
 The read-only demo tools in `.mcp.json` work with any MCP client.

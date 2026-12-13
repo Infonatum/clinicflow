@@ -117,8 +117,16 @@ The repository carries its own AI harness, so the next Claude Code session start
   review a migration; reading or writing real `.env` files is blocked.
 - **Subagent** [`migration-reviewer`](.claude/agents/migration-reviewer.md): reviews each migration for
   data loss, tenant isolation, money types and read-only-role grants.
-- **Skill** [`seed-data`](.claude/skills/seed-data/SKILL.md): how to change the fictitious demo data
-  without breaking the evals.
+- **Skills** (`.claude/skills/`), step-by-step recipes for the repetitive changes that have project rules:
+  - [`seed-data`](.claude/skills/seed-data/SKILL.md): change the fictitious demo data without breaking the evals.
+  - [`add-assistant-tool`](.claude/skills/add-assistant-tool/SKILL.md): add a read-only assistant tool pinned to
+    the caller's clinic, with a cross-clinic test, mock-model support and an eval case.
+  - [`add-eval-case`](.claude/skills/add-eval-case/SKILL.md): add an eval whose expected value is computed from
+    the database, never typed by hand.
+  - [`add-translation`](.claude/skills/add-translation/SKILL.md): add or change UI text in English and
+    Portuguese without breaking the i18n checks.
+  - [`bump-dependency`](.claude/skills/bump-dependency/SKILL.md): add or upgrade a dependency with an exact pin,
+    latest stable release, clean `npm audit` / `pip-audit` and a record in `docs/dependencies.md`.
 
 ## MCP server for Claude Code
 
