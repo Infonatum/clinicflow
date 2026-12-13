@@ -135,8 +135,9 @@ def test_search_is_exact_with_many_clinics_sharing_vectors():
     """Why search_clinic_docs does exact per-clinic search and the schema has no HNSW index (dropped in 0009).
 
     100 sandbox-like clinics hold the same vectors. An HNSW scan (index built here, rolled back) filters by clinic
-    after collecting its candidates and loses most of the clinic's matching chunks, even with iterative_scan; the
-    tool finds them all."""
+    after collecting its ef_search candidates, which are mostly other clinics' copies, so it loses the clinic's
+    matching chunks; the tool finds them all. (hnsw.iterative_scan recovers some of them, but how many depends on the
+    randomly built graph: it lost chunks in some runs and not in others, so it is not asserted here.)"""
     from assistant.embeddings import mock_embedding, to_pgvector
     from assistant.tools import search_clinic_docs
 
@@ -172,7 +173,7 @@ def test_search_is_exact_with_many_clinics_sharing_vectors():
             owner.execute("DROP INDEX clinic_document_chunks_clinic_model_idx")
             owner.execute("SET LOCAL enable_seqscan = off")
             owner.execute("SET LOCAL enable_bitmapscan = off")
-            owner.execute("SET LOCAL hnsw.iterative_scan = relaxed_order")
+            owner.execute("SET LOCAL hnsw.iterative_scan = off")  # the default
             hnsw_sql = (
                 "SELECT id FROM clinic_document_chunks WHERE clinic_id = %s ORDER BY embedding <=> %s::vector LIMIT 8"
             )
@@ -183,7 +184,7 @@ def test_search_is_exact_with_many_clinics_sharing_vectors():
             assert len(approximate) < len(exact)  # the approximate scan loses passages of this clinic
             # The tool's own query never goes through the HNSW index, whatever the planner settings.
             assert search_clinic_docs(owner, ctx(target), question, 8)["results"] == exact
-            owner.rollback()
         finally:
+            owner.rollback()  # first, so a failed assertion can never commit the index DDL above
             owner.execute("DELETE FROM clinics WHERE id LIKE 'hnsw-test-%'")
             owner.commit()
