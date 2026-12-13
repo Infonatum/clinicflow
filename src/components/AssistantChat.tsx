@@ -89,6 +89,9 @@ export function AssistantChat() {
           {turn.error && <p className="text-sm text-red-600">{tAll(turn.error as never)}</p>}
           {turn.response && (
             <>
+              {turn.response.mock && (
+                <p className="rounded-md bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{t("mockNotice")}</p>
+              )}
               <p className="text-zinc-900">{turn.response.answer.answer}</p>
               {turn.response.answer.figures.length > 0 && (
                 <div>

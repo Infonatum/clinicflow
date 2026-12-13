@@ -242,6 +242,9 @@ One server function `getFinancialSummary(period: 'day' | 'month' | 'year', date)
 
 - Tools use a **read-only DB role** and always filter by the token's `clinic_id`; the model never sees or chooses it.
   No write tools exist.
+- **Mock model** (no `ANTHROPIC_API_KEY`): `assistant/mock_model.py` duck-types the Messages API. It routes the
+  question by keywords to one tool, the agent runs it, and the answer is composed only from the tool result, so
+  figure verification, rate limits and caps still apply. Responses carry `mock: true` and the UI labels them.
 - **Structured output** validated by Pydantic (server) and Zod (client):
 
 ```json

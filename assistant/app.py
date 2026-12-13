@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from .agent import Assistant
 from .auth_token import TokenError, verify
 from .config import load_settings
+from .mock_model import MockAnthropic
 
 log = logging.getLogger("clinicflow.assistant")
 
@@ -33,8 +34,11 @@ def ask(body: Question, x_assistant_token: str = Header(default="")) -> dict:
         ctx = verify(x_assistant_token, settings.token_secret)
     except TokenError as exc:
         raise HTTPException(status_code=401, detail="unauthorized") from exc
+    if not settings.available:
+        raise HTTPException(status_code=503, detail="unavailable")
     try:
-        result = Assistant(settings).ask(body.question.strip(), ctx)
+        client = MockAnthropic() if settings.mock else None
+        result = Assistant(settings, client=client).ask(body.question.strip(), ctx)
     except anthropic.RateLimitError as exc:
         raise HTTPException(status_code=503, detail="busy") from exc
     except (anthropic.APIStatusError, anthropic.APIConnectionError) as exc:
@@ -46,4 +50,5 @@ def ask(body: Question, x_assistant_token: str = Header(default="")) -> dict:
         "usage": {"input_tokens": result.input_tokens, "output_tokens": result.output_tokens},
         "latency_ms": result.latency_ms,
         "model": result.model,
+        "mock": settings.mock,
     }
