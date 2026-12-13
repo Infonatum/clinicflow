@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { usageSchema } from "./ai-usage";
 import { answerSchema } from "./assistant-schema";
 import { addDays } from "./dates";
 
@@ -16,7 +17,7 @@ export const reportSchema = z.object({
 export const reportResponseSchema = z.object({
   report: reportSchema,
   tool_calls: z.array(z.object({ tool: z.string(), args: z.unknown(), error: z.boolean().optional() })),
-  usage: z.object({ input_tokens: z.number().int(), output_tokens: z.number().int() }).partial().optional(),
+  usage: usageSchema.optional(),
   latency_ms: z.number().int().optional(),
   model: z.string(),
   mock: z.boolean().optional(),

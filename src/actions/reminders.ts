@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { db, schema } from "@/db";
 import { localeContext } from "@/i18n/server";
+import { usageColumns } from "@/lib/ai-usage";
 import { hashIp } from "@/lib/assistant-token";
 import { requireSession } from "@/lib/auth";
 import { reminderInput } from "@/lib/validation";
@@ -39,8 +40,8 @@ export async function suggestReminders(): Promise<ReminderRunResult> {
     ipHash: hashIp(ip, process.env.ASSISTANT_TOKEN_SECRET ?? ""),
     question: "[collection agent] draft payment reminders",
     toolCalls: res?.tool_calls ?? null,
-    inputTokens: res?.usage?.input_tokens ?? null,
-    outputTokens: res?.usage?.output_tokens ?? null,
+    ...usageColumns(res?.usage),
+    model: res?.model ?? null,
     latencyMs: res?.latency_ms ?? null,
   });
   if (!res) return { ok: false, error: "assistant.error" };

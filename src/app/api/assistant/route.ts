@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { localeContext } from "@/i18n/server";
+import { usageColumns, usageSchema } from "@/lib/ai-usage";
 import { assistantResponseSchema } from "@/lib/assistant-schema";
 import { hashIp, signAssistantToken } from "@/lib/assistant-token";
 import { auth } from "@/lib/auth";
@@ -68,15 +69,16 @@ export async function POST(req: Request) {
   const valid = assistantResponseSchema.safeParse(data);
   if (!valid.success) return NextResponse.json({ error: "assistant.error" }, { status: 502 });
 
-  const usage = (data?.usage ?? {}) as { input_tokens?: number; output_tokens?: number };
+  const usage = usageSchema.safeParse(data?.usage);
   if (row)
     await db
       .update(ar)
       .set({
         answer: valid.data.answer,
         toolCalls: valid.data.tool_calls,
-        inputTokens: usage.input_tokens ?? null,
-        outputTokens: usage.output_tokens ?? null,
+        ...usageColumns(usage.success ? usage.data : undefined),
+        model: typeof data?.model === "string" ? data.model.slice(0, 100) : null,
+        route: typeof data?.route === "string" ? data.route.slice(0, 20) : null,
         latencyMs: typeof data?.latency_ms === "number" ? data.latency_ms : null,
       })
       .where(eq(ar.id, row.id));

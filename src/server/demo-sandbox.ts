@@ -96,9 +96,11 @@ export async function createSandbox(locale: Locale, now = new Date()) {
     // The template's AI reports, so the visitor sees one right away. Same rows, so the figures still match.
     await tx.execute(sql`
       INSERT INTO ai_reports (id, clinic_id, month, locale, period_end, report, tool_calls, model, mock, trigger,
-                              input_tokens, output_tokens, latency_ms, created_at)
+                              input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens,
+                              estimated_cost_micro_usd, latency_ms, created_at)
       SELECT ${p} || id, ${clinicId}, month, locale, period_end, report, tool_calls, model, mock, trigger,
-             input_tokens, output_tokens, latency_ms, created_at
+             input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens,
+             estimated_cost_micro_usd, latency_ms, created_at
       FROM ai_reports WHERE clinic_id = ${from}`);
   });
   return { email, password, clinicId };

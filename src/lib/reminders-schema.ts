@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { usageSchema } from "./ai-usage";
 
 /** The collection agent's response (assistant/reminders.py, POST /api/py/reminders), validated on the server. */
 export const reminderAgentResponseSchema = z.object({
@@ -17,7 +18,7 @@ export const reminderAgentResponseSchema = z.object({
     .max(50),
   dropped: z.number().int().min(0),
   tool_calls: z.array(z.object({ tool: z.string(), args: z.unknown(), error: z.boolean().optional() })),
-  usage: z.object({ input_tokens: z.number().int(), output_tokens: z.number().int() }).partial().optional(),
+  usage: usageSchema.optional(),
   latency_ms: z.number().int().optional(),
   model: z.string(),
   // True when the drafts came from the scripted mock model (no ANTHROPIC_API_KEY), not from Claude.

@@ -197,6 +197,14 @@ export const cashEntries = pgTable(
   ],
 );
 
+// Prompt-cache usage and the estimated cost of one model run (assistant/pricing.py), shared by the AI tables.
+const cacheUsage = () => ({
+  cacheCreationInputTokens: integer("cache_creation_input_tokens"),
+  cacheReadInputTokens: integer("cache_read_input_tokens"),
+  // Integer micro-dollars (1/1,000,000 USD), like money elsewhere: an estimate from the price table.
+  estimatedCostMicroUsd: integer("estimated_cost_micro_usd"),
+});
+
 export const assistantRequests = pgTable(
   "assistant_requests",
   {
@@ -209,8 +217,11 @@ export const assistantRequests = pgTable(
     question: text("question").notNull(),
     answer: jsonb("answer"),
     toolCalls: jsonb("tool_calls"),
-    inputTokens: integer("input_tokens"),
+    inputTokens: integer("input_tokens"), // uncached input only, as the API reports it
     outputTokens: integer("output_tokens"),
+    ...cacheUsage(),
+    model: text("model"), // the model that answered (the last one, if the question was escalated)
+    route: text("route"), // the router's choice: "simple" or "complex" (assistant/router.py)
     latencyMs: integer("latency_ms"),
     createdAt: createdAt(),
   },
@@ -240,6 +251,7 @@ export const aiReports = pgTable(
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     inputTokens: integer("input_tokens"),
     outputTokens: integer("output_tokens"),
+    ...cacheUsage(),
     latencyMs: integer("latency_ms"),
     createdAt: createdAt(),
   },
