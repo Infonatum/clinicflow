@@ -132,10 +132,11 @@ OWNER_URL = os.environ.get("DATABASE_URL", "")
 
 @pytest.mark.skipif(not OWNER_URL, reason="DATABASE_URL (owner) not set")
 def test_search_is_exact_with_many_clinics_sharing_vectors():
-    """Why search_clinic_docs does exact per-clinic search instead of using the HNSW index.
+    """Why search_clinic_docs does exact per-clinic search and the schema has no HNSW index (dropped in 0009).
 
-    100 sandbox-like clinics hold the same vectors. A forced HNSW scan filters by clinic after collecting its
-    candidates and loses most of the clinic's matching chunks, even with iterative_scan; the tool finds them all."""
+    100 sandbox-like clinics hold the same vectors. An HNSW scan (index built here, rolled back) filters by clinic
+    after collecting its candidates and loses most of the clinic's matching chunks, even with iterative_scan; the
+    tool finds them all."""
     from assistant.embeddings import mock_embedding, to_pgvector
     from assistant.tools import search_clinic_docs
 
@@ -162,8 +163,13 @@ def test_search_is_exact_with_many_clinics_sharing_vectors():
             exact = search_clinic_docs(owner, ctx(target), question, 8)["results"]
             assert len(exact) >= 5
             assert all(r["chunk_id"].startswith(target) for r in exact)
-            # The same ranking through the HNSW index (forced: no btree, no sequential scan), all 8 nearest wanted.
-            owner.execute("DROP INDEX clinic_document_chunks_clinic_model_idx")  # rolled back below
+            # The same ranking through an HNSW index (forced: no btree, no sequential scan), all 8 nearest wanted.
+            # Both DDL statements are rolled back below.
+            owner.execute(
+                "CREATE INDEX clinic_document_chunks_embedding_hnsw ON clinic_document_chunks "
+                "USING hnsw (embedding vector_cosine_ops)"
+            )
+            owner.execute("DROP INDEX clinic_document_chunks_clinic_model_idx")
             owner.execute("SET LOCAL enable_seqscan = off")
             owner.execute("SET LOCAL enable_bitmapscan = off")
             owner.execute("SET LOCAL hnsw.iterative_scan = relaxed_order")
