@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { currentLocale } from "@/i18n/server";
 import { auth, requireSession } from "@/lib/auth";
+import { signupEnabled } from "@/lib/signup";
 import { passwordProblem } from "@/lib/validation";
 import { clientIp } from "@/server/client-ip";
 import { createSandbox, isReservedDemoEmail, SandboxError } from "@/server/demo-sandbox";
@@ -49,6 +50,7 @@ export async function login(_: ActionResult, form: FormData): Promise<ActionResu
 }
 
 export async function signup(_: ActionResult, form: FormData): Promise<ActionResult> {
+  if (!signupEnabled()) return { ok: false, error: "auth.signupClosed" };
   const name = str(form, "name").trim().replace(/\s+/g, " ");
   const email = str(form, "email").trim().toLowerCase();
   const password = str(form, "password");

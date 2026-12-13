@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
 import { IP_HEADERS } from "@/server/client-ip";
+import { signupEnabled } from "./signup";
 import { extraOrigins, siteUrl } from "./site-url";
 import { MIN_PASSWORD } from "./validation";
 
@@ -25,6 +26,8 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
+    // SIGNUP_ENABLED=false closes public sign-up (the demo keeps working); also blocks /api/auth/sign-up.
+    disableSignUp: !signupEnabled(),
     minPasswordLength: MIN_PASSWORD,
     maxPasswordLength: 128,
     autoSignIn: true,
