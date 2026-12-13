@@ -11,7 +11,7 @@ import { passwordProblem } from "@/lib/validation";
 import { clientIp } from "@/server/client-ip";
 import { createSandbox, isReservedDemoEmail, SandboxError } from "@/server/demo-sandbox";
 import { hitAll, LIMITS } from "@/server/rate-limit";
-import { type ActionResult, str } from "./result";
+import { type ActionResult, fromZod, str } from "./result";
 
 const TOO_MANY: ActionResult = { ok: false, error: "auth.tooMany" };
 
@@ -55,7 +55,7 @@ export async function signup(_: ActionResult, form: FormData): Promise<ActionRes
   const email = str(form, "email").trim().toLowerCase();
   const password = str(form, "password");
   const fieldErrors: Record<string, string> = {};
-  if (name.length < 2 || name.length > 120) fieldErrors.name = "errors.required";
+  if (name.length < 2 || name.length > 120) fieldErrors.name = name ? "errors.clinicName" : "errors.required";
   if (!z.email().max(254).safeParse(email).success) fieldErrors.email = "errors.email";
   const pw = passwordProblem(password, email);
   if (pw) fieldErrors.password = pw;
@@ -100,9 +100,9 @@ export async function logout() {
 }
 
 const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1).max(128),
-  newPassword: z.string().max(128),
-  confirmPassword: z.string().max(128),
+  currentPassword: z.string().min(1, "errors.required").max(128, "errors.tooLong"),
+  newPassword: z.string().min(1, "errors.required").max(128, "errors.tooLong"),
+  confirmPassword: z.string().min(1, "errors.required").max(128, "errors.tooLong"),
 });
 
 /** Changes the signed-in user's password and signs out their other sessions. Blocked for the demo. */
@@ -114,7 +114,7 @@ export async function changePassword(_: ActionResult, form: FormData): Promise<A
     newPassword: str(form, "newPassword"),
     confirmPassword: str(form, "confirmPassword"),
   });
-  if (!parsed.success) return { ok: false, fieldErrors: { currentPassword: "errors.required" } };
+  if (!parsed.success) return fromZod(parsed.error);
   const { currentPassword, newPassword, confirmPassword } = parsed.data;
   const fieldErrors: Record<string, string> = {};
   const pw = passwordProblem(newPassword, session.email);

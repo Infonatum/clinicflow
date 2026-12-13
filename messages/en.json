@@ -215,7 +215,8 @@
     "remaining": "{count} questions left this hour",
     "launcher": "Ask AI",
     "close": "Close",
-    "mockNotice": "Demo answer: no AI model is connected, so a scripted assistant ran the same read-only tools on your data."
+    "mockNotice": "Demo answer: no AI model is connected, so a scripted assistant ran the same read-only tools on your data.",
+    "signedOut": "Your session has ended. Please log in again."
   },
   "settings": {
     "title": "Settings",
@@ -258,7 +259,8 @@
     "passwordEmail": "The password cannot contain your email.",
     "demoReadOnly": "This is not available in the demo account.",
     "notFound": "Not found.",
-    "generic": "Something went wrong. Please try again."
+    "generic": "Something went wrong. Please try again.",
+    "clinicName": "Use 2 to 120 characters."
   },
   "mockCheckout": {
     "banner": "Simulated checkout (demo). Stripe is not connected and no money moves.",
@@ -267,5 +269,22 @@
     "alreadyPaid": "This charge is already paid.",
     "expired": "This payment link is no longer valid. Ask the clinic for a new one.",
     "tooMany": "Too many payments right now. Please try again in a few minutes."
+  },
+  "validation": {
+    "required": "Please fill out this field.",
+    "requiredSelect": "Please select an option from the list.",
+    "requiredChoice": "Please select this option to continue.",
+    "email": "Enter a valid email address, like name@example.com.",
+    "url": "Enter a valid web address.",
+    "typeMismatch": "Enter a value in the expected format.",
+    "pattern": "Enter a value in the requested format.",
+    "tooShort": "Use at least {min} characters (you entered {length}).",
+    "tooLong": "Use at most {max} characters.",
+    "rangeUnderflow": "Enter a value of {min} or more.",
+    "rangeOverflow": "Enter a value of {max} or less.",
+    "step": "Enter a valid value.",
+    "number": "Enter a number.",
+    "date": "Enter a complete, valid date.",
+    "badInput": "Enter a valid value."
   }
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
+import { NativeValidation } from "@/components/NativeValidation";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,7 +14,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={locale === "pt" ? "pt-BR" : "en"}>
       <body className="min-h-screen bg-zinc-50 font-sans text-zinc-900 antialiased">
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider>
+          <NativeValidation />
+          {children}
+        </NextIntlClientProvider>
       </body>
     </html>
   );

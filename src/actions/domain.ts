@@ -166,7 +166,8 @@ export async function saveSettings(_: ActionResult, form: FormData): Promise<Act
   const { clinicId, isDemo } = session;
   if (isDemo) return { ok: false, error: "errors.demoReadOnly" };
   const name = str(form, "name").trim().replace(/\s+/g, " ");
-  if (name.length < 2 || name.length > 120) return { ok: false, fieldErrors: { name: "errors.required" } };
+  if (name.length < 2 || name.length > 120)
+    return { ok: false, fieldErrors: { name: name ? "errors.clinicName" : "errors.required" } };
   await data.renameClinic(clinicId, name);
   revalidatePath("/", "layout");
   return { ok: true };

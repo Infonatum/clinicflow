@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const h = await headers();
   const session = await auth.api.getSession({ headers: h });
   const clinicId = (session?.user as { clinicId?: string } | undefined)?.clinicId;
-  if (!session || !clinicId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!session || !clinicId) return NextResponse.json({ error: "assistant.signedOut" }, { status: 401 });
 
   const secret = process.env.ASSISTANT_TOKEN_SECRET;
   const base = process.env.ASSISTANT_URL ?? siteUrl();
