@@ -65,7 +65,8 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 | Lint / format           | `npm run lint` / `npm run format`; Python: `.venv/bin/ruff check . && .venv/bin/ruff format .` |
 | Types                   | `npm run typecheck`                                                                            |
 | Tests                   | `npm test` (vitest; DB tests skip without `DATABASE_URL`), `npm run test:py`                   |
-| All fast checks         | `npm run verify`                                                                               |
+| i18n / pins / docs      | `npm run i18n:check` / `npm run deps:check` / `npm run docs:check`                             |
+| All fast checks         | `npm run verify` (lint, types, tests and the three checks above)                               |
 | Migrations              | `npm run db:generate` then `npm run db:migrate`                                                |
 | Demo data               | `npm run db:seed` (`SEED_REFERENCE_DATE=2026-12-10` for evals)                                 |
 | Assistant evals         | `npm run evals` (needs `ANTHROPIC_API_KEY` and `DATABASE_URL_READONLY`; must pass 100%)        |
@@ -82,7 +83,7 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 - Every data access goes through `src/server/data.ts` and takes `clinicId` from the session
   (`requireSession()`), never from the request body. Add a case to `tests/tenancy.test.ts` for any new query
   (clinic B must not read, edit or charge clinic A's rows).
-- New inserts call `checkQuota` (`QUOTAS` in `data.ts`: patients, charges, entries, reminders per clinic), and every write
+- New inserts call `checkQuota` (`QUOTAS` in `data.ts`: patients, charges, entries, AI reports, reminders per clinic), and every write
   server action is rate-limited per clinic (`LIMITS.writesPerClinic`).
 - Server actions return `ActionResult` from `src/actions/result.ts` and validate input with zod
   (`src/lib/validation.ts`).
@@ -131,7 +132,7 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   scripts or styles without the nonce, no third-party origins except
   Turnstile's frame (`https://challenges.cloudflare.com`), allowed only on `/signup` when the captcha is on; other security headers are in `next.config.ts`.
 - CI (`.github/workflows/ci.yml`) has three jobs that must pass: `web`, `assistant` and `security`
-  (`npm audit --audit-level=low`, `pip-audit`, bandit, gitleaks over the full history, allowlist in
+  (`npm run deps:check`, `npm audit --audit-level=low`, `pip-audit`, bandit, gitleaks over the full history, allowlist in
   `.gitleaks.toml`). The `Docs` workflow must pass too (see Definition of done). Evals run in a separate
   manual workflow.
 
