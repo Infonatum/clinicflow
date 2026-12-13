@@ -1,0 +1,34 @@
+name: Docs
+
+# Definition of done (CLAUDE.md): a pull request that changes what the docs describe also updates README.md,
+# CLAUDE.md or AGENTS.md. A workflow of its own so that editing the PR description (the opt-out line) re-runs
+# only this light check, not the whole CI.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # On a pull request HEAD is the merge commit; its first parent is the base, so HEAD^1..HEAD is the PR's diff.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 2 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: Docs up to date (env vars, skills, agents, and docs changed with the code)
+        run: node scripts/check-docs.ts
+        env:
+          # Passed through env, never interpolated into the script, so the PR text cannot inject commands.
+          DOCS_DIFF_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+          PR_BODY: ${{ github.event.pull_request.body }}
