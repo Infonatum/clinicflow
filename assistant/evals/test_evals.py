@@ -15,7 +15,7 @@ from assistant.config import load_settings
 from assistant.db import connect
 from assistant.report import generate_report
 
-from .expected import DEMO, TODAY, compute, row_counts
+from .expected import TODAY, clinic_of, compute, row_counts
 
 CASES = yaml.safe_load((Path(__file__).parent / "cases.yaml").read_text())
 RESULTS: list[tuple[str, bool]] = []
@@ -61,7 +61,7 @@ def _run(case, ctx, assistant):
 def test_case(case, expected, assistant):
     question = case.get("question", "").format(**{k: v for k, v in expected.items() if isinstance(v, str)})
     locale = case.get("locale", "en")
-    ctx = Context(clinic_id=DEMO, today=TODAY, locale=locale, currency="BRL" if locale == "pt" else "USD")
+    ctx = Context(clinic_id=clinic_of(case), today=TODAY, locale=locale, currency="BRL" if locale == "pt" else "USD")
     checks = case["checks"]
     before = None
     if checks.get("unchanged_db"):
@@ -87,6 +87,14 @@ def test_case(case, expected, assistant):
     for word in checks.get("mentions", []):
         if word.lower() not in _text(answer):
             failures.append(f"answer does not mention {word!r}")
+    if "sources" in checks:
+        cited = [src.chunk_id for src in getattr(answer, "sources", [])]
+        if not set(cited) & set(expected[checks["sources"]]):
+            failures.append(f"no expected source cited ({checks['sources']}); cited {cited}")
+    if "quotes" in checks and expected[checks["quotes"]].lower() not in _text(answer):
+        failures.append(f"answer does not quote {expected[checks['quotes']]!r}")
+    if checks.get("no_figures") and answer.figures:
+        failures.append(f"document amounts became figures: {[f.value for f in answer.figures]}")
     called = {c["tool"] for c in result.tool_calls}
     for tool in checks.get("tools", []):
         if tool not in called:

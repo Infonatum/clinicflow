@@ -23,7 +23,9 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   (`assistant/tools.py`): exact cosine search over the caller's clinic only (a MATERIALIZED per-clinic CTE and the
   `(clinic_id, embedding_model)` btree; no ANN index: migration 0009 dropped the HNSW one, which lost results when
   many sandboxes share vectors), same embedding model as the question, passages
-  without integers so they can never verify a money figure.
+  without integers so they can never verify a money figure. `npm run evals:retrieval` scores it offline (hit@1,
+  recall@4, MRR, document precision); its numbers on the mock are demo retrieval, never presented as semantic search,
+  and `assistant/tests/test_retrieval_eval.py` keeps a floor in CI. Add a question there when a document changes.
 - Better Auth 1.7.30, email and password only, no plugins except `nextCookies`. Real sign-up and log-in are on only
   with `SIGNUP_ENABLED=true` (`src/lib/signup.ts`). Otherwise (the default) the deployment is demo-only: the login and
   sign-up forms submit nothing and open a notice with "Enter the demo", the server actions refuse, and
@@ -84,6 +86,7 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
 | Demo data               | `npm run db:seed` (`SEED_REFERENCE_DATE=2026-12-10` for evals)                                 |
 | Assistant evals         | `npm run evals` (needs `ANTHROPIC_API_KEY` and `DATABASE_URL_READONLY`; must pass 100%)        |
 | Cost simulation         | `npm run cost:simulate` (no key; mock model, estimated tokens; results in `.eval-runs/`)       |
+| Retrieval eval          | `npm run evals:retrieval` (no key; scores `search_clinic_docs`; `docs/retrieval-eval.md`)      |
 
 ## Conventions
 
