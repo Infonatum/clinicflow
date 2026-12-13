@@ -50,6 +50,20 @@
       "when": 1797181583186,
       "tag": "0006_assistant_cache_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797188755164,
+      "tag": "0007_pgvector",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797188755684,
+      "tag": "0008_policy_documents",
+      "breakpoints": true
     }
   ]
 }
