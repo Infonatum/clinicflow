@@ -23,6 +23,8 @@ export const LIMITS = {
   assistantDemoPerDay: { max: 100, windowSeconds: 86400 },
   assistantDemoPerIp: { max: 10, windowSeconds: 3600 },
   assistantPerClinic: { max: 30, windowSeconds: 3600 },
+  // Collection agent runs ("Suggest reminders"). Each run also counts as one assistant question above.
+  reminderRunsPerClinic: { max: 10, windowSeconds: 3600 },
 } satisfies Record<string, Limit>;
 
 function keyOf(parts: string[]): string {
@@ -71,4 +73,10 @@ export async function consumeAssistantQuestion(p: { clinicId: string; isDemo: bo
   else checks.push([["assistant-clinic", p.clinicId], LIMITS.assistantPerClinic]);
   const results = await Promise.all(checks.map(([parts, limit]) => consume(parts, limit)));
   return { ok: results.every((r) => r.ok), remaining: Math.min(...results.map((r) => r.remaining)) };
+}
+
+/** One run of the collection agent: its own per-clinic cap, then the assistant's paid-model caps. */
+export async function consumeReminderRun(p: { clinicId: string; isDemo: boolean; ip: string }) {
+  if (!(await hit(["reminder-runs", p.clinicId], LIMITS.reminderRunsPerClinic))) return { ok: false, remaining: 0 };
+  return consumeAssistantQuestion(p);
 }

@@ -29,6 +29,13 @@
       "when": 1797119760461,
       "tag": "0003_demo_sandboxes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797161898932,
+      "tag": "0004_collection_reminders",
+      "breakpoints": true
     }
   ]
 }

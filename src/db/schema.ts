@@ -220,6 +220,48 @@ export const assistantRequests = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------- collection agent
+// AI-drafted payment reminders. A person edits, sends or dismisses each one; nothing is sent without that click.
+// In this demo "sent" only records the decision: no email or message leaves the app.
+export const reminderStatus = pgEnum("reminder_status", ["draft", "sent", "dismissed"]);
+
+export const collectionReminders = pgTable(
+  "collection_reminders",
+  {
+    id: id(),
+    clinicId: text("clinic_id")
+      .notNull()
+      .references(() => clinics.id, { onDelete: "cascade" }),
+    // No cascade from patients: a reminder is part of the collection history (like charges and entries).
+    patientId: text("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    // Copied from the agent's tool output when drafted (and checked against the charges before saving).
+    overdueCents: integer("overdue_cents").notNull(),
+    chargeCount: integer("charge_count").notNull(),
+    oldestDueDate: date("oldest_due_date").notNull(),
+    message: text("message").notNull(), // what is (or would be) sent, after any edit
+    draftMessage: text("draft_message").notNull(), // what the agent wrote, kept for review
+    status: reminderStatus("status").notNull().default("draft"),
+    model: text("model").notNull(),
+    mock: boolean("mock").notNull().default(false),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    decidedBy: text("decided_by").references(() => user.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("reminders_clinic_status_idx").on(t.clinicId, t.status, t.createdAt),
+    index("reminders_clinic_patient_idx").on(t.clinicId, t.patientId),
+    check("reminders_overdue_range", sql`${t.overdueCents} > 0 AND ${t.overdueCents} <= 100000000`),
+    check("reminders_charge_count_positive", sql`${t.chargeCount} > 0`),
+    check("reminders_message_length", sql`char_length(${t.message}) BETWEEN 1 AND 2000`),
+    check("reminders_draft_message_length", sql`char_length(${t.draftMessage}) BETWEEN 1 AND 2000`),
+    check("reminders_decided", sql`(${t.status} = 'draft') = (${t.decidedAt} IS NULL)`),
+  ],
+);
+
 export type Patient = typeof patients.$inferSelect;
 export type Charge = typeof charges.$inferSelect;
 export type CashEntry = typeof cashEntries.$inferSelect;
+export type CollectionReminder = typeof collectionReminders.$inferSelect;

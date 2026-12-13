@@ -137,6 +137,7 @@ async function seedDemoClinic(db: Db, locale: Locale, opts: { referenceDate: str
       password: hash,
     });
 
+    await tx.delete(schema.collectionReminders).where(eq(schema.collectionReminders.clinicId, DEMO_CLINIC_ID));
     await tx.delete(schema.cashEntries).where(eq(schema.cashEntries.clinicId, DEMO_CLINIC_ID));
     await tx.delete(schema.charges).where(eq(schema.charges.clinicId, DEMO_CLINIC_ID));
     await tx.delete(schema.patients).where(eq(schema.patients.clinicId, DEMO_CLINIC_ID));
