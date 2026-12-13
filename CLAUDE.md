@@ -110,7 +110,10 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   tools, unit tests and evals.
 - Hooks (`.claude/settings.json`, scripts in `.claude/hooks/`): fast checks before `git commit`, a migration
   reminder after editing the schema, and a block on env files.
-- Subagent `migration-reviewer`: review every new migration before committing it.
+- Subagents (`.claude/agents/`): `migration-reviewer` (review every new migration before committing it),
+  `security-reviewer` (review every PR that touches code, CI or dependencies against the security rules above) and
+  `eval-reviewer` (after assistant, seed or eval changes: unit tests, then evals only with a real key, compared
+  with the previous run in the gitignored `.eval-runs/`; never against the mock).
 - Skills (`.claude/skills/`): `seed-data` (change the demo seed without breaking the evals), `add-assistant-tool`
   (new read-only assistant tool), `add-eval-case` (eval case with a DB-computed expectation), `add-translation`
   (en/pt UI text) and `bump-dependency` (the pinning and audit rule above).
