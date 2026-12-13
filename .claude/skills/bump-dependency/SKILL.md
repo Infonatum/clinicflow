@@ -50,6 +50,7 @@ Dependabot does not track it. Take the new release tag, resolve its digest, and 
 ## Record it
 
 In `docs/dependencies.md`: update the version in the table (or add a row with its role), the "Last full check"
-date and sources, and any override. Use one PR per bump with a Conventional Commits title such as
+date and sources, and any override. Then `npm run deps:check` must pass: CI runs it in `security` and fails on
+a loose pin, a stale lock or a version that differs from this file. Use one PR per bump with a Conventional Commits title such as
 `chore(deps): bump next to 16.5.2` (or `fix(deps): ...` for a security fix), on a branch like
 `chore/bump-next-16.5.2`, and say in the PR how latest and advisory-free were checked.
