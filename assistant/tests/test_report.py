@@ -11,6 +11,7 @@ from assistant.agent import Assistant
 from assistant.app import app
 from assistant.auth_token import Context, sign
 from assistant.config import Settings
+from assistant.mock_model import system_text
 from assistant.mock_report import MockReportAnthropic
 from assistant.report import REPORT_MARKER, ReportError, build_system, generate_report, month_window
 
@@ -34,10 +35,20 @@ def test_month_window():
 
 
 def test_system_prompt_pins_the_period_not_the_clinic():
-    system = build_system("2026-11", EN)
+    system = system_text(build_system("2026-11", EN))
     assert REPORT_MARKER in system and "2026-11-01" in system and "2026-10-01" in system
     assert "c1" not in system  # the clinic id never reaches the model
-    assert "Brazilian Portuguese" in build_system("2026-12", PT) and "still in progress" in build_system("2026-12", PT)
+    pt = system_text(build_system("2026-12", PT))
+    assert "Brazilian Portuguese" in pt and "still in progress" in pt
+
+
+def test_report_prompt_has_a_fixed_cached_block_and_a_context_block():
+    blocks = [build_system(month, ctx) for month, ctx in (("2026-11", EN), ("2026-12", PT), ("2025-01", EN))]
+    # The fixed block (with the cache breakpoint) is the same for every month, language and day.
+    assert all(b[0] == blocks[0][0] for b in blocks)
+    assert blocks[0][0]["cache_control"] == {"type": "ephemeral"} and "cache_control" not in blocks[0][1]
+    for value in ("2026", "2025", "USD", "BRL", "Portuguese", "English", "{"):
+        assert value not in blocks[0][0]["text"]
 
 
 def _summary(start: str, end: str, income: int, expense: int) -> dict:

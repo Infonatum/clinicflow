@@ -114,7 +114,7 @@ def draft_reminders(body: ReminderRequest, x_assistant_token: str = Header(defau
         "drafts": [d.model_dump() for d in result.drafts],
         "dropped": result.dropped,
         "tool_calls": result.tool_calls,
-        "usage": {"input_tokens": result.input_tokens, "output_tokens": result.output_tokens},
+        "usage": result.usage(),
         "latency_ms": result.latency_ms,
         "model": result.model,
         "mock": settings.mock,

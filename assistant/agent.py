@@ -15,10 +15,10 @@ import anthropic
 from pydantic import ValidationError
 
 from .auth_token import Context
+from .caching import CACHE, Usage, system_blocks
 from .config import Settings
 from .db import connect
 from .mock_model import MockAnthropic
-from .pricing import estimate_micro_usd
 from .router import ESCALATED, SIMPLE, choose
 from .schema import ANSWER_SCHEMA, Answer, Figure
 from .tools import TOOL_DEFINITIONS, ToolError, dumps, numbers_in, run_tool
@@ -47,32 +47,6 @@ CONTEXT_PROMPT = "Context: answer in {language}. Currency: {currency}. Today is 
 MAX_ROUNDS = 8
 
 
-# Prompt caching. The API stores the processed prompt up to a cache_control breakpoint and reuses it when a later
-# request starts with the very same bytes. Two breakpoints (of the 4 allowed):
-# 1. The end of the fixed system block: tools + fixed instructions, the same for every clinic, day and language.
-# 2. Automatic (top-level cache_control): the last block of each request, so every round of the tool loop reads the
-#    rounds before it from the cache instead of paying for them again.
-# A prefix shorter than the model's minimum (512 tokens on Claude Opus 5.5 and Claude Haiku 5.5) is not cached; ours
-# is well above it. The default 5-minute TTL fits: rounds of one question are seconds apart, and each read renews it.
-CACHE = {"type": "ephemeral"}
-
-
-def system_blocks(stable: str, context: str) -> list[dict[str, Any]]:
-    """The system prompt as two text blocks: the fixed instructions (cached) first, then the per-request context."""
-    return [{"type": "text", "text": stable, "cache_control": CACHE}, {"type": "text", "text": context}]
-
-
-def usage_of(response: Any) -> tuple[int, int, int, int]:
-    """(input, output, cache write, cache read) tokens of one response. input_tokens excludes the cached parts."""
-    u = response.usage
-    return (
-        u.input_tokens,
-        u.output_tokens,
-        getattr(u, "cache_creation_input_tokens", None) or 0,
-        getattr(u, "cache_read_input_tokens", None) or 0,
-    )
-
-
 class _HasFigures(Protocol):
     figures: list[Figure]
     confidence: str
@@ -82,45 +56,14 @@ Verified = TypeVar("Verified", bound=_HasFigures)
 
 
 @dataclass
-class Result:
+class Result(Usage):
     # An Answer for questions, a Report for monthly reports (assistant/report.py).
-    answer: Any
+    answer: Any = None
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
-    input_tokens: int = 0  # uncached input only, as the API reports it
-    output_tokens: int = 0
-    cache_creation_input_tokens: int = 0
-    cache_read_input_tokens: int = 0
     latency_ms: int = 0
-    model: str = ""
     route: str = ""  # router.SIMPLE, COMPLEX or ESCALATED; empty when routing is off or the mock answers
     # True when the final answer parsed and every figure matched a tool result.
     verified: bool = False
-    # model -> [input, output, cache write, cache read] tokens: an escalated question bills two models.
-    usage_by_model: dict[str, list[int]] = field(default_factory=dict)
-
-    def add_usage(self, response: Any) -> None:
-        i, o, w, r = usage_of(response)
-        self.input_tokens += i
-        self.output_tokens += o
-        self.cache_creation_input_tokens += w
-        self.cache_read_input_tokens += r
-        totals = self.usage_by_model.setdefault(str(getattr(response, "model", self.model)), [0, 0, 0, 0])
-        for k, n in enumerate((i, o, w, r)):
-            totals[k] += n
-
-    def usage(self) -> dict[str, int]:
-        return {
-            "input_tokens": self.input_tokens,
-            "output_tokens": self.output_tokens,
-            "cache_creation_input_tokens": self.cache_creation_input_tokens,
-            "cache_read_input_tokens": self.cache_read_input_tokens,
-            **self.cost(),
-        }
-
-    def cost(self) -> dict[str, int]:
-        """The estimated cost (assistant/pricing.py), left out when a model's price is unknown."""
-        estimate = estimate_micro_usd(self.usage_by_model)
-        return {} if estimate is None else {"estimated_cost_micro_usd": estimate}
 
 
 def _error_answer(text: str) -> Answer:

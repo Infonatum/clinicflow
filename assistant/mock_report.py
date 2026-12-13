@@ -12,7 +12,7 @@ import re
 from datetime import date
 from typing import Any
 
-from .mock_model import _Block, _period_label, _Response, money
+from .mock_model import _Block, _period_label, _Response, money, system_text
 
 _START = re.compile(r"for the report month \(date (\d{4}-\d{2}-\d{2})\)")
 _PREVIOUS = re.compile(r"for the previous month \(date (\d{4}-\d{2}-\d{2})\)")
@@ -150,7 +150,8 @@ def compose_report(
 
 
 class _Messages:
-    def create(self, *, system: str, messages: list[dict], **_: Any) -> _Response:
+    def create(self, *, system: str | list[dict[str, Any]], messages: list[dict], **_: Any) -> _Response:
+        system = system_text(system)
         locale = "pt" if "Brazilian Portuguese" in system else "en"
         currency = "BRL" if "Currency: BRL" in system else "USD"
         start, previous, end = (rx.search(system) for rx in (_START, _PREVIOUS, _END))

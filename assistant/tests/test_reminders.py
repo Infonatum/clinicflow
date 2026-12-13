@@ -138,6 +138,7 @@ class _ScriptedModel:
 
     def create(self, **kwargs):
         self.calls += 1
+        self.sent = kwargs
         usage = SimpleNamespace(input_tokens=10, output_tokens=10)
         if self.calls == 1:
             block = SimpleNamespace(type="tool_use", id="t1", name="list_pending_charges", input={"overdue_only": True})
@@ -171,6 +172,27 @@ def test_figures_never_come_from_the_model(fake_db):
     result = ReminderAgent(settings(), client=_ScriptedModel(answer)).draft(EN, "Sunny Clinic")
     assert result.drafts[0].model_dump()["overdue_cents"] == 52550
     assert result.drafts[0].patient_name == "Ana Lima"
+
+
+def test_reminder_prompt_caches_a_fixed_block_and_reports_cache_usage(fake_db):
+    answer = {"summary": "s", "drafts": [{"patient_id": "p1", "message": "Hi Ana, $400.00 is overdue. Thank you!"}]}
+    sent = []
+    for ctx, clinic in ((EN, "Sunny Clinic"), (PT, "Clínica Sol")):
+        model = _ScriptedModel(answer, answer)  # the USD amount fails in BRL: one retry
+        ReminderAgent(settings(), client=model).draft(ctx, clinic)
+        sent.append(model.sent)
+    fixed = [s["system"][0] for s in sent]
+    # Same fixed block for every clinic, language and day, with the cache breakpoint; the rest after it.
+    assert fixed[0] == fixed[1] and fixed[0]["cache_control"] == {"type": "ephemeral"}
+    for value in ("Sunny", "Sol", TODAY, "USD", "BRL", "Portuguese", "{"):
+        assert value not in fixed[0]["text"]
+    assert "Sunny Clinic" in sent[0]["system"][1]["text"] and "R$ 1.234,56 (BRL)" in sent[1]["system"][1]["text"]
+    assert all(s["cache_control"] == {"type": "ephemeral"} for s in sent)
+
+    result = ReminderAgent(settings(), client=_ScriptedModel(answer)).draft(EN, "Sunny Clinic")
+    usage = result.usage()
+    assert usage["input_tokens"] == 20 and usage["cache_read_input_tokens"] == 0
+    assert "estimated_cost_micro_usd" not in usage  # model "m" has no price: unknown, not guessed
 
 
 RO_URL = os.environ.get("DATABASE_URL_READONLY", "")

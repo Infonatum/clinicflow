@@ -13,7 +13,7 @@ import re
 from datetime import date
 from typing import Any
 
-from .mock_model import MOCK_MODEL, _Block, _Response, money
+from .mock_model import MOCK_MODEL, _Block, _Response, money, system_text
 
 _CLINIC = re.compile(r'clinic called "(.*?)"')
 
@@ -51,9 +51,10 @@ def compose_message(patient: dict, clinic: str, pt: bool, currency: str) -> str:
 
 
 class _Messages:
-    def create(self, *, system: str, messages: list[dict], **_: Any) -> _Response:
+    def create(self, *, system: str | list[dict[str, Any]], messages: list[dict], **_: Any) -> _Response:
         from .reminders import MAX_DRAFTS, overdue_by_patient  # circular at import time
 
+        system = system_text(system)
         pt = "Brazilian Portuguese" in system
         currency = "BRL" if "(BRL)" in system else "USD"
         clinic = (_CLINIC.search(system) or [None, "the clinic"])[1]
