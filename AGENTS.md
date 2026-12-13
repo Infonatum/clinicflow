@@ -15,11 +15,13 @@ Claude Code. This file only points there so the two never drift apart: add or ch
 
 ## Claude Code specifics
 
-The hooks in `.claude/settings.json`, the `migration-reviewer` subagent and the skills in `.claude/skills/` are
+The hooks in `.claude/settings.json`, the subagents in `.claude/agents/` and the skills in `.claude/skills/` are
 wired into Claude Code. Other agents should follow the same steps by hand: run the fast checks before committing,
 review every new migration in `db/migrations` against
-[`.claude/agents/migration-reviewer.md`](.claude/agents/migration-reviewer.md), and read the matching skill before
-these changes:
+[`.claude/agents/migration-reviewer.md`](.claude/agents/migration-reviewer.md), check every PR against
+[`.claude/agents/security-reviewer.md`](.claude/agents/security-reviewer.md), follow
+[`.claude/agents/eval-reviewer.md`](.claude/agents/eval-reviewer.md) after assistant changes, and read the matching
+skill before these changes:
 
 - demo data: [`seed-data`](.claude/skills/seed-data/SKILL.md)
 - a new assistant tool: [`add-assistant-tool`](.claude/skills/add-assistant-tool/SKILL.md)
