@@ -20,3 +20,6 @@ ignore = ["S101"]
 [tool.pytest.ini_options]
 testpaths = ["assistant/tests"]
 addopts = "-ra"
+
+[tool.bandit]
+exclude_dirs = ["assistant/tests", "assistant/evals", ".venv"]

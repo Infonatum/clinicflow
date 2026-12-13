@@ -2,8 +2,8 @@
 
 Policy (spec §7a): every dependency is pinned to an exact version, the latest stable release at the time
 it was checked, with no known security advisories. Transitive versions are locked by `package-lock.json`
-and by the hashed `requirements.txt` / `requirements-dev.txt`. CI runs `npm audit` and `pip-audit` on every
-push, and Dependabot proposes updates weekly. A bump is merged only with a clean audit and green tests.
+and by the hashed `requirements.txt` / `requirements-dev.txt`. The CI `security` job runs `npm audit`, `pip-audit`,
+bandit and a gitleaks scan of the full git history on every push, and Dependabot proposes updates weekly. A bump is merged only with a clean audit and green tests.
 
 Last full check: **2026-12-12** (npm registry `latest` tag, npm bulk advisory API, `npm audit`,
 `pip-audit --require-hashes`, PyPI vulnerability data). Result: 0 known vulnerabilities.
@@ -47,7 +47,15 @@ Runtime (`requirements.in`, locked with hashes in `requirements.txt`):
 | psycopg[binary] | 3.3.10  |
 
 Development (`requirements-dev.in`, locked in `requirements-dev.txt`): uvicorn 0.56.0, pytest 9.2.0,
-ruff 0.17.7, pyyaml 6.0.4, httpx 0.29.0, mcp 2.3.0, pip-audit 2.10.1.
+ruff 0.17.7, pyyaml 6.0.4, httpx 0.29.0, mcp 2.3.0, pip-audit 2.10.1, bandit 1.9.4 (static analysis,
+added 2026-12-13: latest release, `pip-audit` clean).
+
+## CI tools outside the lock files
+
+- gitleaks 8.30.1 (latest release on 2026-12-13), run from its official image
+  `ghcr.io/gitleaks/gitleaks` pinned by digest
+  `sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f` in `.github/workflows/ci.yml`.
+  Dependabot does not track `docker run` images: bump it by hand (new tag and digest).
 
 Regenerate the locks with `uv pip compile` (commands at the top of each `.in` file).
 

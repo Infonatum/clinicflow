@@ -34,7 +34,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm audit --audit-level=low
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run i18n:check
@@ -72,7 +71,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12" }
       - run: python -m venv .venv && .venv/bin/pip install --require-hashes -r requirements-dev.txt
-      - run: .venv/bin/pip-audit -r requirements-dev.txt --require-hashes --disable-pip
       - run: .venv/bin/ruff check . && .venv/bin/ruff format --check .
       - run: npm ci
       - name: Create read-only role, migrate and seed
@@ -82,3 +80,29 @@ jobs:
           npm run db:migrate
           npm run db:seed
       - run: npm run test:py
+
+  # Security gate: dependency advisories, Python static analysis and a secret scan of the full history.
+  # Mark `security` as a required check in the branch protection of main.
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - name: npm advisories (all dependencies, any severity)
+        run: npm audit --audit-level=low
+      - name: Install Python tooling (hash-locked)
+        run: python -m venv .venv && .venv/bin/pip install --require-hashes -r requirements-dev.txt
+      - name: Python advisories
+        run: .venv/bin/pip-audit -r requirements-dev.txt --require-hashes --disable-pip
+      - name: Python static analysis (bandit)
+        run: .venv/bin/bandit -q -c pyproject.toml -r assistant mcp api
+      - name: Secret scan of the git history (gitleaks, image pinned by digest)
+        run: >-
+          docker run --rm -v "$PWD:/repo" -w /repo
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
