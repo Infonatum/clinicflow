@@ -36,6 +36,9 @@ and shows where every number came from.
   The assistant is read-only and scoped to the logged-in clinic. Without an Anthropic key, a **scripted mock
   model** (`assistant/mock_model.py`) stands in for Claude: it picks a tool from keywords, the real tool runs on
   the clinic's data, and the answer is built only from that result. The UI labels these answers as demo answers.
+  Policy questions ("What is our late fee?", "Vocês aceitam cheque?") go to the document search: the mock quotes the
+  best matching sentences of the top passage and cites it, and never quotes or follows a paragraph that addresses
+  the assistant (the seeded prompt-injection note).
 - **AI monthly report:** a card on the Overview (and an "AI Summary" tab in Reports) with a short, AI-written
   summary of a month: income, expenses and net, the change in income from the previous month, overdue charges and
   a few points to act on. It is labeled AI-generated; each figure is checked against the tool output and links to
