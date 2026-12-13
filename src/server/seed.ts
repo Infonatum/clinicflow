@@ -11,6 +11,8 @@ import * as schema from "@/db/schema";
 import { addDays } from "@/lib/dates";
 import { DEMO_ACCOUNTS } from "@/lib/demo";
 import type { Locale, PaymentMethod } from "@/lib/locale";
+import { buildChunkRows } from "./document-chunks";
+import { POLICY_DOCUMENTS } from "./seed-documents";
 
 type Db = PostgresJsDatabase<typeof schema>;
 type Method = PaymentMethod;
@@ -117,6 +119,17 @@ async function seedDemoClinic(db: Db, locale: Locale, opts: { referenceDate: str
   // One draw per call, so the sequence of later random values is unchanged.
   const method = (): Method => f.helpers.weightedArrayElement(V.methods.map((m) => ({ ...m }))) as Method;
 
+  // Policy documents and their embedded chunks, built before the transaction (a real embedding provider is a
+  // network call). Deterministic ids, so a reseed replaces the same rows.
+  const documents = POLICY_DOCUMENTS[locale].map((d) => ({
+    id: `${A.idPrefix}-doc-${d.slug}`,
+    clinicId: DEMO_CLINIC_ID,
+    title: d.title,
+    locale,
+    body: d.body,
+  }));
+  const chunks = (await Promise.all(documents.map((d) => buildChunkRows(d)))).flat();
+
   await db.transaction(async (tx) => {
     // Clinic and user are kept (so open demo sessions survive a reset); domain rows are recreated.
     await tx
@@ -144,6 +157,10 @@ async function seedDemoClinic(db: Db, locale: Locale, opts: { referenceDate: str
     await tx.delete(schema.assistantRequests).where(eq(schema.assistantRequests.clinicId, DEMO_CLINIC_ID));
     // The data moves with the reference date, so old AI reports no longer match it (the cron writes new ones).
     await tx.delete(schema.aiReports).where(eq(schema.aiReports.clinicId, DEMO_CLINIC_ID));
+    // Deleting a document cascades to its chunks. No random draws here: the Faker sequence below is unchanged.
+    await tx.delete(schema.clinicDocuments).where(eq(schema.clinicDocuments.clinicId, DEMO_CLINIC_ID));
+    await tx.insert(schema.clinicDocuments).values(documents);
+    await tx.insert(schema.clinicDocumentChunks).values(chunks);
 
     // ---------------------------------------------------------------- patients
     const patients = Array.from({ length: 40 }, (_, i) => {
