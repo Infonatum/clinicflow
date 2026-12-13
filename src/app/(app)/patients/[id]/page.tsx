@@ -8,6 +8,7 @@ import { Badge, Empty, PageHeader, Stat } from "@/components/ui";
 import { localeContext } from "@/i18n/server";
 import { requireSession } from "@/lib/auth";
 import { formatter } from "@/lib/format";
+import { routeId } from "@/lib/route-ids";
 import { ageOn, formatPhone } from "@/lib/validation";
 import { getPatient, listCharges, NotFoundError, patientPayments } from "@/server/data";
 import { formOptions } from "@/server/options";
@@ -15,7 +16,7 @@ import { formOptions } from "@/server/options";
 export default async function PatientPage({ params }: { params: Promise<{ id: string }> }) {
   const { clinicId } = await requireSession();
   const { locale, today, phone, showTaxId } = await localeContext();
-  const { id } = await params;
+  const id = routeId((await params).id) ?? notFound();
   const t = await getTranslations();
   const f = formatter(locale);
   const patient = await getPatient(clinicId, id).catch((e) => {

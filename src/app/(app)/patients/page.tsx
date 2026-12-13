@@ -5,6 +5,7 @@ import { Badge, Empty, PageHeader } from "@/components/ui";
 import { localeContext } from "@/i18n/server";
 import { requireSession } from "@/lib/auth";
 import { formatter } from "@/lib/format";
+import { patientPath } from "@/lib/route-ids";
 import { ageOn, formatPhone } from "@/lib/validation";
 import { listPatients, type PatientFilter } from "@/server/data";
 
@@ -74,7 +75,7 @@ export default async function PatientsPage({
               {rows.map((p) => (
                 <tr key={p.id} className="hover:bg-brand-50/50">
                   <td className="td font-semibold">
-                    <Link href={`/patients/${p.id}`} className="hover:text-brand-700">
+                    <Link href={patientPath(p.id)} className="hover:text-brand-700">
                       {p.fullName}
                     </Link>{" "}
                     {p.archivedAt && <Badge>{t("archived")}</Badge>}
@@ -87,7 +88,7 @@ export default async function PatientsPage({
                   <td className="td">{f.date(p.createdAt.toISOString().slice(0, 10))}</td>
                   <td className="td text-right">
                     <Link
-                      href={`/patients/${p.id}/edit`}
+                      href={patientPath(p.id, "edit")}
                       className="btn-ghost px-2"
                       aria-label={`${tc("edit")} ${p.fullName}`}
                       title={tc("edit")}

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { currentLocale, localeContext } from "@/i18n/server";
 import { requireSession } from "@/lib/auth";
 import { parseMoneyToCents } from "@/lib/money";
+import { patientPath } from "@/lib/route-ids";
 import { chargeInput, documentInput, entryInput, patientInput } from "@/lib/validation";
 import * as data from "@/server/data";
 import { hit, LIMITS } from "@/server/rate-limit";
@@ -49,7 +50,7 @@ export async function savePatient(_: ActionResult, form: FormData): Promise<Acti
     return ruleError(e);
   }
   revalidatePath("/patients");
-  redirect(`/patients/${targetId}`);
+  redirect(patientPath(targetId));
 }
 
 export async function archivePatient(id: string, archived: boolean): Promise<ActionResult> {
@@ -61,7 +62,7 @@ export async function archivePatient(id: string, archived: boolean): Promise<Act
   } catch (e) {
     return ruleError(e);
   }
-  revalidatePath(`/patients/${id}`);
+  revalidatePath(patientPath(id));
   return { ok: true };
 }
 
@@ -97,7 +98,7 @@ export async function saveCharge(_: ActionResult, form: FormData): Promise<Actio
     return ruleError(e);
   }
   revalidatePath("/dashboard");
-  revalidatePath(`/patients/${parsed.data.patientId}`);
+  revalidatePath(patientPath(parsed.data.patientId));
   return { ok: true };
 }
 
