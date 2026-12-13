@@ -6,22 +6,45 @@ import type { Period } from "@/lib/dates";
 import { periodRange } from "@/lib/dates";
 import { chargeState, DEFAULT_CATEGORIES, type EntryType, type PaymentMethod, summarize } from "@/lib/finance";
 import type { Locale } from "@/lib/locale";
+import { buildChunkRows } from "./document-chunks";
 
 /**
  * Data-access layer. Every function takes the clinicId from the server-side session
  * and filters by it: callers never pass a clinic id that came from the client.
  */
-const { patients, charges, cashEntries, clinics, aiReports, collectionReminders } = schema;
+const {
+  patients,
+  charges,
+  cashEntries,
+  clinics,
+  aiReports,
+  collectionReminders,
+  clinicDocuments,
+  clinicDocumentChunks,
+} = schema;
 
 export class NotFoundError extends Error {}
 /**
  * Per-clinic row caps. They keep one account (or a script) from filling the shared database;
  * the demo data uses about 40 patients, 16 charges and 2,700 entries.
  */
-export const QUOTAS = { patients: 500, charges: 2_000, entries: 6_000, aiReports: 240, reminders: 2_000 } as const;
+export const QUOTAS = {
+  patients: 500,
+  charges: 2_000,
+  entries: 6_000,
+  aiReports: 240,
+  reminders: 2_000,
+  documents: 10,
+} as const;
 
 async function checkQuota(
-  table: typeof patients | typeof charges | typeof cashEntries | typeof aiReports | typeof collectionReminders,
+  table:
+    | typeof patients
+    | typeof charges
+    | typeof cashEntries
+    | typeof aiReports
+    | typeof collectionReminders
+    | typeof clinicDocuments,
   clinicId: string,
   max: number,
 ) {
@@ -617,4 +640,69 @@ export async function listAiReportMonths(clinicId: string, locale: Locale) {
     .orderBy(desc(aiReports.month))
     .limit(24);
   return rows.map((r) => r.month);
+}
+
+// ---------------------------------------------------------------- policy documents (RAG)
+export type DocumentValues = { title: string; locale: Locale; body: string };
+
+export async function listClinicDocuments(clinicId: string) {
+  return db
+    .select({
+      id: clinicDocuments.id,
+      title: clinicDocuments.title,
+      locale: clinicDocuments.locale,
+      updatedAt: clinicDocuments.updatedAt,
+      chunks: sql<number>`count(${clinicDocumentChunks.id})::int`,
+    })
+    .from(clinicDocuments)
+    .leftJoin(
+      clinicDocumentChunks,
+      and(eq(clinicDocumentChunks.documentId, clinicDocuments.id), eq(clinicDocumentChunks.clinicId, clinicId)),
+    )
+    .where(eq(clinicDocuments.clinicId, clinicId))
+    .groupBy(clinicDocuments.id)
+    .orderBy(asc(clinicDocuments.title));
+}
+
+export async function getClinicDocument(clinicId: string, documentId: string) {
+  const doc = await db.query.clinicDocuments.findFirst({
+    where: and(eq(clinicDocuments.clinicId, clinicId), eq(clinicDocuments.id, documentId)),
+  });
+  if (!doc) throw new NotFoundError("document");
+  return doc;
+}
+
+/**
+ * Creates (no documentId) or replaces a policy document and rebuilds its chunks. The chunks are embedded before the
+ * transaction (a provider call can take a moment), then the document and all its chunks change together, so a search
+ * never sees a document with half of its old chunks or none.
+ */
+export async function saveClinicDocument(clinicId: string, v: DocumentValues, documentId?: string) {
+  if (documentId) await getClinicDocument(clinicId, documentId);
+  else await checkQuota(clinicDocuments, clinicId, QUOTAS.documents);
+  const id = documentId ?? crypto.randomUUID();
+  const rows = await buildChunkRows({ id, clinicId, title: v.title, body: v.body });
+  return db.transaction(async (tx) => {
+    if (documentId) {
+      await tx
+        .update(clinicDocuments)
+        .set({ ...v, updatedAt: new Date() })
+        .where(and(eq(clinicDocuments.clinicId, clinicId), eq(clinicDocuments.id, id)));
+      await tx
+        .delete(clinicDocumentChunks)
+        .where(and(eq(clinicDocumentChunks.clinicId, clinicId), eq(clinicDocumentChunks.documentId, id)));
+    } else {
+      await tx.insert(clinicDocuments).values({ ...v, id, clinicId });
+    }
+    if (rows.length) await tx.insert(clinicDocumentChunks).values(rows);
+    return { id, chunks: rows.length };
+  });
+}
+
+/** Deletes a policy document; its chunks go with it (foreign key cascade). */
+export async function deleteClinicDocument(clinicId: string, documentId: string) {
+  await getClinicDocument(clinicId, documentId);
+  await db
+    .delete(clinicDocuments)
+    .where(and(eq(clinicDocuments.clinicId, clinicId), eq(clinicDocuments.id, documentId)));
 }

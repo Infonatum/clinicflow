@@ -34,6 +34,7 @@ describe.skipIf(!enabled)("tenant isolation and charge rules", () => {
   afterAll(async () => {
     for (const id of [a, b]) {
       await db.delete(schema.collectionReminders).where(eq(schema.collectionReminders.clinicId, id));
+      await db.delete(schema.clinicDocuments).where(eq(schema.clinicDocuments.clinicId, id));
       await db.delete(schema.cashEntries).where(eq(schema.cashEntries.clinicId, id));
       await db.delete(schema.charges).where(eq(schema.charges.clinicId, id));
       await db.delete(schema.patients).where(eq(schema.patients.clinicId, id));
@@ -57,6 +58,42 @@ describe.skipIf(!enabled)("tenant isolation and charge rules", () => {
       data.createCharge(b, { patientId: patientA, description: "x", amountCents: 100, dueDate: "2026-01-01" }),
     ).rejects.toBeInstanceOf(data.NotFoundError);
     expect(await data.listPatients(b, "", "all")).toHaveLength(0);
+  });
+
+  it("clinic B cannot read, list, edit or delete clinic A's policy documents", async () => {
+    const doc = { title: "Late fees", locale: "en" as const, body: "A late fee of $25 applies after 30 days." };
+    const { id, chunks } = await data.saveClinicDocument(a, doc);
+    expect(chunks).toBe(1);
+    await expect(data.getClinicDocument(b, id)).rejects.toBeInstanceOf(data.NotFoundError);
+    await expect(data.saveClinicDocument(b, { ...doc, title: "Hacked" }, id)).rejects.toBeInstanceOf(
+      data.NotFoundError,
+    );
+    await expect(data.deleteClinicDocument(b, id)).rejects.toBeInstanceOf(data.NotFoundError);
+    expect(await data.listClinicDocuments(b)).toHaveLength(0);
+    expect(await data.listClinicDocuments(a)).toMatchObject([{ id, title: "Late fees", chunks: 1 }]);
+    // Every chunk carries its document's clinic; the composite foreign key refuses any other clinic.
+    const rows = await db
+      .select()
+      .from(schema.clinicDocumentChunks)
+      .where(eq(schema.clinicDocumentChunks.documentId, id));
+    expect(rows.map((r) => r.clinicId)).toEqual([a]);
+    await expect(
+      db.insert(schema.clinicDocumentChunks).values({ ...rows[0], id: undefined, chunkIndex: 9, clinicId: b } as never),
+    ).rejects.toThrow();
+  });
+
+  it("saving a document again replaces its chunks; deleting it removes them", async () => {
+    const doc = { title: "Refunds", locale: "en" as const, body: "Refunds within 14 days.\n\nNo refunds after." };
+    const { id } = await data.saveClinicDocument(a, doc);
+    const count = async () =>
+      (await db.select().from(schema.clinicDocumentChunks).where(eq(schema.clinicDocumentChunks.documentId, id)))
+        .length;
+    expect(await count()).toBe(1);
+    await data.saveClinicDocument(a, { ...doc, body: "x ".repeat(1500) }, id);
+    expect(await count()).toBeGreaterThan(1);
+    expect((await data.getClinicDocument(a, id)).body).toContain("x x");
+    await data.deleteClinicDocument(a, id);
+    expect(await count()).toBe(0);
   });
 
   it("payments settle charges, refuse overpay and block patient deletion", async () => {
