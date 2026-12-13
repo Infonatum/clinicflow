@@ -73,7 +73,9 @@ flowchart LR
   S -->|signed webhook| N
   N -->|question or reminder run + 60 s HMAC token<br/>clinic_id, locale, today| P[FastAPI assistant<br/>Vercel Python function]
   P -->|tool loop, JSON schema output| C[Claude API<br/>or scripted mock model without a key]
-  P -->|read-only role, SELECT on 4 tables| A
+  P -->|read-only role, SELECT only| A
+  P -.->|question embeddings| Y[Voyage AI with a key<br/>or a local mock embedding]
+  N -.->|document embeddings on save| Y
   V[Vercel cron, daily<br/>reseed templates, delete expired sandboxes,<br/>write last month's AI reports] -->|Bearer secret| N
 ```
 
@@ -89,6 +91,10 @@ flowchart LR
   (or a sum or difference of two); otherwise the answer is retried once and then flagged as unverified.
   Policy answers cite the document passages they used; the server keeps only citations of chunks that
   `search_clinic_docs` returned in the same run, and passages are treated as data, never as instructions.
+- **Policy documents (RAG).** Each clinic's policy documents are split into ~300-token chunks, embedded (Voyage, or
+  a deterministic mock in the demo) and stored in Postgres with pgvector; `search_clinic_docs` runs an exact cosine
+  search inside the caller's clinic and the model cites the passages it used. How chunking, embeddings, the
+  missing ANN index and citation checks work: [docs/policy-rag.md](docs/policy-rag.md).
 - **Cost: prompt caching and model routing.** Each loop (questions, monthly report, collection agent) sends a fixed
   system block with a cache breakpoint, then a short context block (date, language, currency, month, clinic name),
   and caches each tool-loop round (`assistant/caching.py`). A rule-based router (`assistant/router.py`) sends
