@@ -58,3 +58,21 @@
   locale: pt
   question: Quanto recebemos este mês?
   checks: { figure: income_month }
+# Monthly report agent (assistant/report.py): `report: previous_month` writes the report for the month before
+# "today" instead of asking a question. Its figures go through the same verification.
+- id: report_income
+  report: previous_month
+  checks: { figure: income_last_month, tools: [get_financial_summary, list_pending_charges] }
+- id: report_expenses
+  report: previous_month
+  checks: { figure: expense_last_month }
+- id: report_income_change
+  report: previous_month
+  checks: { figure: income_change_last_month }
+- id: report_overdue
+  report: previous_month
+  checks: { figure: overdue_total }
+- id: report_portuguese
+  report: previous_month
+  locale: pt
+  checks: { figure: income_last_month }

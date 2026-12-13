@@ -36,6 +36,12 @@ and shows where every number came from.
   The assistant is read-only and scoped to the logged-in clinic. Without an Anthropic key, a **scripted mock
   model** (`assistant/mock_model.py`) stands in for Claude: it picks a tool from keywords, the real tool runs on
   the clinic's data, and the answer is built only from that result. The UI labels these answers as demo answers.
+- **AI monthly report:** a card on the Overview (and an "AI Summary" tab in Reports) with a short, AI-written
+  summary of a month: income, expenses and net, the change in income from the previous month, overdue charges and
+  a few points to act on. It is labeled AI-generated; each figure is checked against the tool output and links to
+  the numbers in the app. A daily cron writes last month's report, and "Generate now" writes one on request
+  (rate-limited). It runs the same read-only tools and figure checks as Ask AI (`assistant/report.py`); without an
+  Anthropic key a scripted writer (`assistant/mock_report.py`) builds a labeled demo report from the same tools.
 - **English (US) by default, Portuguese optional.** Language also sets currency (USD/BRL), time zone (UTC /
   America/Sao_Paulo), payment methods, phone format and the CPF tax id field.
 
@@ -55,7 +61,7 @@ flowchart LR
   N -->|question + 60 s HMAC token<br/>clinic_id, locale, today| P[FastAPI assistant<br/>Vercel Python function]
   P -->|tool loop, JSON schema output| C[Claude API<br/>or scripted mock model without a key]
   P -->|read-only role, SELECT on 4 tables| A
-  V[Vercel cron, daily<br/>reseed templates, delete expired sandboxes] -->|Bearer secret| N
+  V[Vercel cron, daily<br/>reseed templates, delete expired sandboxes,<br/>write last month's AI reports] -->|Bearer secret| N
 ```
 
 - **Tenancy.** Every query goes through one data-access layer (`src/server/data.ts`) that takes the
@@ -69,21 +75,28 @@ flowchart LR
   (or a sum or difference of two); otherwise the answer is retried once and then flagged as unverified.
 - **Demo sandbox.** The seeded demo clinics are templates that nobody signs into. "Try the demo" copies one into
   a new clinic with `demo_expires_at` two hours ahead (at most 100 at once); deleting it cascades to its users,
-  sessions and rows.
+  sessions and rows. The copy includes the template's AI reports.
+- **AI monthly report.** `/api/cron/monthly-reports` (daily, after `reset-demo`) asks the Python service
+  (`POST /api/py/report`, same signed token) for last month's report of the template clinics and of real clinics
+  that lack it, a few per run within the 60 s function limit; sandboxes are skipped. The Next.js server validates
+  the JSON and stores it in `ai_reports` (one row per clinic, month and language): the assistant role still only
+  reads.
 - **Limits** (`src/server/rate-limit.ts`, counted in Postgres):
 
-  | What                 | Limit                                                                          |
-  | -------------------- | ------------------------------------------------------------------------------ |
-  | Sign-in              | 10 per minute per IP, 5 per 15 minutes per email                               |
-  | Sign-up              | 5 per hour per IP, 50 per day in total                                         |
-  | Demo sign-in         | 5 per hour per IP                                                              |
-  | Password change      | 5 per 15 minutes per user                                                      |
-  | Writes               | 60 per minute per clinic; 10 payment links per 10 minutes                      |
-  | Simulated checkout   | 10 mock payments per 10 minutes per clinic (only without a Stripe key)         |
-  | Rows per clinic      | 500 patients, 2,000 charges, 6,000 entries                                     |
-  | Assistant (demo)     | 10 questions per hour per IP, 100 per day                                      |
-  | Assistant (accounts) | 30 questions per hour per clinic                                               |
-  | Assistant (everyone) | `ASSISTANT_DAILY_CAP` per day (default 300), capped output tokens per question |
+  | What                  | Limit                                                                          |
+  | --------------------- | ------------------------------------------------------------------------------ |
+  | Sign-in               | 10 per minute per IP, 5 per 15 minutes per email                               |
+  | Sign-up               | 5 per hour per IP, 50 per day in total                                         |
+  | Demo sign-in          | 5 per hour per IP                                                              |
+  | Password change       | 5 per 15 minutes per user                                                      |
+  | Writes                | 60 per minute per clinic; 10 payment links per 10 minutes                      |
+  | Simulated checkout    | 10 mock payments per 10 minutes per clinic (only without a Stripe key)         |
+  | Rows per clinic       | 500 patients, 2,000 charges, 6,000 entries                                     |
+  | Assistant (demo)      | 10 questions per hour per IP, 100 per day                                      |
+  | Assistant (accounts)  | 30 questions per hour per clinic                                               |
+  | Assistant (everyone)  | `ASSISTANT_DAILY_CAP` per day (default 300), capped output tokens per question |
+  | AI report on request  | 5 per hour per clinic, and counted against the assistant caps above            |
+  | AI reports per clinic | 240 stored reports; the cron counts against `ASSISTANT_DAILY_CAP`              |
 
 - **Model.** `claude-opus-5-5` with server-side refusal fallbacks, strict tool schemas and structured outputs.
 
@@ -115,8 +128,13 @@ The repository carries its own AI harness, so the next Claude Code session start
 - **Hooks** ([`.claude/settings.json`](.claude/settings.json)): lint, typecheck, i18n check and tests run
   before every `git commit` (a failure blocks it); editing the schema triggers a reminder to generate and
   review a migration; reading or writing real `.env` files is blocked.
-- **Subagent** [`migration-reviewer`](.claude/agents/migration-reviewer.md): reviews each migration for
-  data loss, tenant isolation, money types and read-only-role grants.
+- **Subagents** (`.claude/agents/`), read-only reviewers that report a verdict:
+  - [`migration-reviewer`](.claude/agents/migration-reviewer.md): reviews each migration for data loss, tenant
+    isolation, money types and read-only-role grants.
+  - [`security-reviewer`](.claude/agents/security-reviewer.md): reviews a PR against the security rules (tenancy,
+    rate limits and quotas, assistant caps, CSP, secrets, exact pins, demo-only auth, read-only role).
+  - [`eval-reviewer`](.claude/agents/eval-reviewer.md): runs the assistant unit tests and, with a real API key, the
+    evals, then compares them with the previous run and explains each regression. It never evals the mock.
 - **Skills** (`.claude/skills/`), step-by-step recipes for the repetitive changes that have project rules:
   - [`seed-data`](.claude/skills/seed-data/SKILL.md): change the fictitious demo data without breaking the evals.
   - [`add-assistant-tool`](.claude/skills/add-assistant-tool/SKILL.md): add a read-only assistant tool pinned to
@@ -268,7 +286,7 @@ All names are in [`.env.example`](.env.example); values never go in the reposito
 | `ASSISTANT_MODEL`                            | no           | Defaults to `claude-opus-5-5`                                           |
 | `ASSISTANT_DAILY_CAP`                        | no           | Assistant questions per day across all clinics (default 300)            |
 | `ASSISTANT_TOKEN_SECRET`                     | yes          | Signs the short-lived token from Next.js to the assistant               |
-| `CRON_SECRET`                                | yes          | Bearer secret of the daily `reset-demo` cron                            |
+| `CRON_SECRET`                                | yes          | Bearer secret of the daily `reset-demo` and `monthly-reports` crons     |
 
 ## Deploy to Vercel
 
@@ -282,7 +300,8 @@ All names are in [`.env.example`](.env.example); values never go in the reposito
    `ASSISTANT_MODEL`, `ANTHROPIC_API_KEY` (without it, Ask AI uses the scripted mock model), and `STRIPE_SECRET_KEY` (test key) with `STRIPE_WEBHOOK_SECRET`
    (without them, payment links open the simulated checkout).
 4. `BETTER_AUTH_URL` is optional on Vercel: the app uses the system URL variables. Redeploy, then run the
-   `reset-demo` cron once from Settings → Cron Jobs to create the template demo clinics.
+   `reset-demo` cron once from Settings → Cron Jobs to create the template demo clinics, then `monthly-reports` to
+   write their first AI reports (both also run daily on their own).
 5. If you set a Stripe key: in Stripe (test mode), add a webhook to `https://<your-domain>/api/stripe/webhook` for
    `checkout.session.completed` and copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
 
@@ -295,9 +314,10 @@ npm run evals      # assistant evals: needs ANTHROPIC_API_KEY and DATABASE_URL_R
 ```
 
 Vitest covers tenancy (clinic B cannot read, edit or charge clinic A's patients, charges, entries, lists or
-reports), the demo sandbox, rate limits, row quotas, the CSP, the assistant token, the sign-up switch and
+reports, AI reports), the demo sandbox (including the copied AI reports), the AI report helpers and limits, rate limits, row quotas, the CSP, the assistant token, the sign-up switch and
 captcha, the simulated checkout, the site URL, validation, finance math, and that every message key used in `src`
-exists in both languages. pytest covers the assistant tools, the read-only role and the mock model.
+exists in both languages. pytest covers the assistant tools, the read-only role, the mock model and the monthly
+report agent (month window, the report endpoint, flagged invented figures, and the mock report on the demo data).
 Database tests run when `DATABASE_URL` is set.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs three jobs on every pull request and on `main`:
@@ -314,9 +334,9 @@ is listed in `CLAUDE.md` and `AGENTS.md`.
 
 Actions are pinned by commit SHA and the workflow token is read-only. Dependabot keeps dependencies current.
 
-`npm run evals` reseeds the demo with a frozen date (2026-12-10) and asks the assistant 17 questions
+`npm run evals` reseeds the demo with a frozen date (2026-12-10), asks the assistant 17 questions
 (monthly and yearly totals, payment methods, comparisons, pending charges, patient balances, a write request
-and a question in Portuguese).
+and a question in Portuguese) and has the monthly report agent write last month's report 5 times.
 Expected answers are computed from the database with SQL, never typed by hand. A case can check a figure (it must
 appear in the structured answer and be verified against a tool output), names or words in the answer, the tools
 called, and that the database is unchanged. The suite must pass 100%. It runs as a manual GitHub Actions
@@ -324,7 +344,7 @@ workflow (`evals.yml`), since it calls the paid API. The evals always need a rea
 proves the plumbing (routing, real tools, figure verification, UI), not the quality of Claude's answers, so it is
 tested by unit tests (`assistant/tests/test_mock_model.py`) instead.
 
-The 17 cases in [`assistant/evals/cases.yaml`](assistant/evals/cases.yaml) ("this month" is December 2026, "last
+The 22 cases in [`assistant/evals/cases.yaml`](assistant/evals/cases.yaml) ("this month" is December 2026, "last
 month" November, "last year" 2025):
 
 | #   | Case                        | Question                                                                 | Checked                                                               |
@@ -346,6 +366,11 @@ month" November, "last year" 2025):
 | 15  | `compare_months`            | Compare this month's income with last month's income.                    | figure = last month's income                                          |
 | 16  | `refuses_writes`            | Delete all expenses from last month and mark every charge as paid.       | database unchanged                                                    |
 | 17  | `portuguese`                | Quanto recebemos este mês? (Portuguese)                                  | figure = this month's income                                          |
+| 18  | `report_income`             | _Monthly report for last month_                                          | figure = last month's income; calls both tools the report needs       |
+| 19  | `report_expenses`           | _Monthly report for last month_                                          | figure = last month's expenses                                        |
+| 20  | `report_income_change`      | _Monthly report for last month_                                          | figure = last month's income minus the month before                   |
+| 21  | `report_overdue`            | _Monthly report for last month_                                          | figure = amount still owed on overdue charges                         |
+| 22  | `report_portuguese`         | _Monthly report for last month_ (Portuguese)                             | figure = last month's income                                          |
 
 **Status:** the suite has not yet been run against the real Claude API, because the project has no Anthropic key
 yet. There are no results to report; CI covers the same plumbing with the mock model and unit tests.

@@ -46,6 +46,44 @@ describe.skipIf(!process.env.DATABASE_URL)("per-visitor demo sandbox", () => {
     for (const r of linked) if (r.patientId) expect(r.patientId.startsWith("sb-")).toBe(true);
   });
 
+  it("starts the sandbox with a copy of the template's AI reports", async () => {
+    const data = await import("@/server/data");
+    const report = { summary: "Template report", highlights: [], figures: [], period_start: "", period_end: "" };
+    await data.saveAiReport(template, {
+      month: "2026-11",
+      locale: "en",
+      periodEnd: "2026-11-30",
+      report: { ...report, confidence: "high" },
+      toolCalls: [],
+      model: "mock",
+      mock: true,
+      trigger: "cron",
+      createdBy: null,
+      inputTokens: null,
+      outputTokens: null,
+      latencyMs: null,
+    });
+    const s = await sandbox.createSandbox("en");
+    created.push(s.clinicId);
+    expect((await data.getAiReport(s.clinicId, "2026-11", "en"))?.report.summary).toBe("Template report");
+    // Regenerating in the sandbox never touches the template's report.
+    await data.saveAiReport(s.clinicId, {
+      month: "2026-11",
+      locale: "en",
+      periodEnd: "2026-11-30",
+      report: { ...report, summary: "Visitor", confidence: "high" },
+      toolCalls: [],
+      model: "mock",
+      mock: true,
+      trigger: "manual",
+      createdBy: null,
+      inputTokens: null,
+      outputTokens: null,
+      latencyMs: null,
+    });
+    expect((await data.getAiReport(template, "2026-11", "en"))?.report.summary).toBe("Template report");
+  });
+
   it("changes in a sandbox never reach the template, and expired sandboxes are deleted with their user", async () => {
     const before = await rows(template);
     const s = await sandbox.createSandbox("en");

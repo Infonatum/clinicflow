@@ -22,7 +22,9 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   scripted mock model (`assistant/mock_model.py`) over the same tools, labeled in the UI; `ASSISTANT_MOCK=false`
   turns it off. A real key always disables the mock. Evals still need a real key: never point them at the mock.
 - Vercel: the build runs `db:migrate` first; a daily cron (`/api/cron/reset-demo`, Bearer `CRON_SECRET`) reseeds
-  the template demo clinics, deletes expired sandboxes and prunes rate-limit rows.
+  the template demo clinics, deletes expired sandboxes and prunes rate-limit rows. A second daily cron
+  (`/api/cron/monthly-reports`, an hour later) writes last month's AI report (`src/server/ai-report.ts`). Hobby
+  plan: crons run at most once a day and functions get 60 s, so it does a few clinics per run.
 
 ## App map
 
@@ -30,6 +32,10 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   Overview; Reports (daily summary, monthly, yearly) are read-only. `/cash`, `/charges` and `/assistant` only
   redirect to the Overview, so keep old links working rather than adding pages back.
 - Ask AI opens from a floating launcher (`AssistantLauncher.tsx`, anchor `#ask-ai`) on every app page.
+- The AI monthly report (`assistant/report.py`, mock `assistant/mock_report.py`) shows on the Overview and in the
+  Reports "AI Summary" tab (`?period=ai`), labeled AI-generated, with "Generate now" (`src/actions/ai-report.ts`).
+  Python returns JSON; the Next.js server validates it and stores it in `ai_reports`. Sandboxes copy the template's
+  reports, and the reseed deletes the templates' reports because their figures move with the reference date.
 - Settings holds the in-app language switch (the public landing, login and sign-up pages have their own), the
   clinic name and the password change.
 - English is en-US for US private practices (card, cash, check, ACH, Zelle / Venmo, HSA / FSA); Portuguese adds Pix
@@ -84,6 +90,8 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   window. Better Auth does not limit server-side `auth.api` calls, so sign-in, sign-up, demo sign-in and password
   change are limited in the server actions (`src/actions/auth.ts`). Payment links and simulated-checkout payments
   (`src/actions/mock-checkout.ts`) have their own limits.
+- "Generate now" on AI reports counts against `LIMITS.aiReportsPerClinic`, the writes limit and the assistant caps
+  (`consumeAiReport`); the cron counts against the global daily cap.
 - Assistant caps: a global daily cap (`ASSISTANT_DAILY_CAP`, default 300), demo caps per day and per IP, a
   per-clinic hourly cap, and per-question token limits in `assistant/config.py`. Add new paid or public
   entry points to these limits, with a test in `tests/rate-limit.test.ts` or `tests/quota.test.ts`.
@@ -124,7 +132,10 @@ This file is the single source of agent instructions; `AGENTS.md` points other c
   tools, unit tests and evals.
 - Hooks (`.claude/settings.json`, scripts in `.claude/hooks/`): fast checks before `git commit`, a migration
   reminder after editing the schema, and a block on env files.
-- Subagent `migration-reviewer`: review every new migration before committing it.
+- Subagents (`.claude/agents/`): `migration-reviewer` (review every new migration before committing it),
+  `security-reviewer` (review every PR that touches code, CI or dependencies against the security rules above) and
+  `eval-reviewer` (after assistant, seed or eval changes: unit tests, then evals only with a real key, compared
+  with the previous run in the gitignored `.eval-runs/`; never against the mock).
 - Skills (`.claude/skills/`): `seed-data` (change the demo seed without breaking the evals), `add-assistant-tool`
   (new read-only assistant tool), `add-eval-case` (eval case with a DB-computed expectation), `add-translation`
   (en/pt UI text) and `bump-dependency` (the pinning and audit rule above).

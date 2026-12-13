@@ -141,6 +141,8 @@ async function seedDemoClinic(db: Db, locale: Locale, opts: { referenceDate: str
     await tx.delete(schema.charges).where(eq(schema.charges.clinicId, DEMO_CLINIC_ID));
     await tx.delete(schema.patients).where(eq(schema.patients.clinicId, DEMO_CLINIC_ID));
     await tx.delete(schema.assistantRequests).where(eq(schema.assistantRequests.clinicId, DEMO_CLINIC_ID));
+    // The data moves with the reference date, so old AI reports no longer match it (the cron writes new ones).
+    await tx.delete(schema.aiReports).where(eq(schema.aiReports.clinicId, DEMO_CLINIC_ID));
 
     // ---------------------------------------------------------------- patients
     const patients = Array.from({ length: 40 }, (_, i) => {
