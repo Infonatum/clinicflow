@@ -25,7 +25,9 @@ and shows where every number came from.
   linked to a patient when needed.
 - **Outstanding balances:** charges per patient that payments settle, with overdue flags.
 - **Reports:** daily summary, monthly and yearly reports, read-only and printable.
-- **Settings:** clinic name, language and password change.
+- **Settings:** clinic name, language, password change and the clinic's **policy documents** (price list,
+  payment terms, refunds and so on, up to 10 per clinic, 8,000 characters each). Saving one re-chunks and
+  re-embeds it at once, so Ask AI answers from the new text; demo visitors can edit their sandbox's copies.
 - **Stripe Checkout (test mode):** send a patient a payment link; the webhook records the payment in the
   daily summary and settles the charge. Without a Stripe key the link opens a **simulated checkout** in the app,
   clearly labeled as a demo: paying it records the payment through the same code path as the webhook, and no
@@ -361,14 +363,14 @@ npm run evals:retrieval  # offline retrieval eval of the policy-document search:
 ```
 
 Vitest covers tenancy (clinic B cannot read, edit or charge clinic A's patients, charges, entries, lists or
-reports, AI reports), the demo sandbox (including the copied AI reports), the AI report helpers and limits, rate limits, row quotas, the CSP, the assistant token, the sign-up switch and
+reports, AI reports, policy documents and their chunks; a failed embedding saves nothing), the demo sandbox (including the copied AI reports), the AI report helpers and limits, rate limits, row quotas, the CSP, the assistant token, the sign-up switch and
 captcha, the simulated checkout, the site URL, validation, finance math, the reminder drafts (figures checked
 against the charges, one decision per draft, the 7-day cooldown, clinic B cannot draft for or decide clinic A's
 reminders), and that every message key used in `src` exists in both languages. pytest covers the assistant tools, the read-only role, the mock model, the monthly
 report agent (month window, the report endpoint, flagged invented figures, and the mock report on the demo data)
 and the collection agent's grounding checks, the router's decisions and escalation within the caps, the prompt
 layout (the cached prefix holds no date, language, currency or clinic), the price table and the cost simulation's
-cache model.
+cache model, the embeddings, document search and citations, and a retrieval floor on the demo documents.
 Database tests run when `DATABASE_URL` is set.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs three jobs on every pull request and on `main`:

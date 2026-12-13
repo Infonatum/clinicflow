@@ -74,6 +74,8 @@ def test_plan_lists_entries_and_refuses_writes():
         "Vocês aceitam cheque?",
         "Quantas parcelas posso fazer?",
         "Quanto custa a consulta?",
+        "Do packages need a deposit?",
+        "Precisa pagar sinal para pacotes?",
     ],
 )
 def test_plan_sends_policy_questions_to_the_documents(question):
@@ -87,6 +89,9 @@ def test_plan_sends_policy_questions_to_the_documents(question):
         "Quanto recebemos em Pix este mês?",
         "How many charges are overdue?",
         "Quais cobranças estão atrasadas?",
+        "Are there overdue charges?",
+        "Do we have pending payments?",
+        "Can you show the recent transactions?",
     ],
 )
 def test_plan_keeps_ledger_questions_on_the_finance_tools(question):

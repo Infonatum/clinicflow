@@ -7,7 +7,7 @@ import {
   mockEmbedding,
   STOPWORDS,
 } from "@/lib/mock-embedding";
-import { embedderFromEnv } from "@/server/embeddings";
+import { embedderFromEnv, usesMockEmbedding } from "@/server/embeddings";
 import fixture from "./fixtures/mock-embeddings.json";
 
 const cosine = (a: number[], b: number[]) => a.reduce((s, x, i) => s + x * (b[i] ?? 0), 0);
@@ -60,6 +60,8 @@ describe("embedder provider", () => {
     expect([e.provider, e.model]).toEqual(["mock", MOCK_EMBEDDING_MODEL]);
     expect(await e.embed(["late fee"], "document")).toEqual([mockEmbedding("late fee")]);
     expect(embedderFromEnv({ VOYAGE_API_KEY: "k", EMBEDDING_PROVIDER: "mock" }).provider).toBe("mock");
+    expect([usesMockEmbedding({}), usesMockEmbedding({ VOYAGE_API_KEY: "k" })]).toEqual([true, false]);
+    expect(usesMockEmbedding({ VOYAGE_API_KEY: "k", EMBEDDING_PROVIDER: "mock" })).toBe(true);
   });
 
   it("uses Voyage with a key and fails closed when misconfigured", () => {
