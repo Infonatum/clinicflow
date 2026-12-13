@@ -17,6 +17,7 @@ describe.skipIf(!process.env.DATABASE_URL)("per-clinic quotas", () => {
 
   afterAll(async () => {
     await db.delete(schema.patients).where(eq(schema.patients.clinicId, clinicId));
+    await db.delete(schema.clinicDocuments).where(eq(schema.clinicDocuments.clinicId, clinicId));
     await db.delete(schema.clinics).where(eq(schema.clinics.id, clinicId));
   });
 
@@ -27,5 +28,13 @@ describe.skipIf(!process.env.DATABASE_URL)("per-clinic quotas", () => {
       .values(Array.from({ length: data.QUOTAS.patients - 1 }, () => ({ ...patient, clinicId })));
     await expect(data.createPatient(clinicId, patient)).resolves.toBeTruthy();
     await expect(data.createPatient(clinicId, patient)).rejects.toMatchObject({ key: "errors.quota" });
+  });
+
+  it("refuses a new policy document once the clinic holds the maximum, but still allows edits", async () => {
+    const doc = { title: "Policy", locale: "en" as const, body: "Late fee of $25 after 30 days." };
+    let last = "";
+    for (let i = 0; i < data.QUOTAS.documents; i++) last = (await data.saveClinicDocument(clinicId, doc)).id;
+    await expect(data.saveClinicDocument(clinicId, doc)).rejects.toMatchObject({ key: "errors.quota" });
+    await expect(data.saveClinicDocument(clinicId, { ...doc, title: "Edited" }, last)).resolves.toBeTruthy();
   });
 });
