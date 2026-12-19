@@ -3,5 +3,5 @@
 #   uv pip compile requirements.in --python-version 3.12 --generate-hashes -o requirements.txt
 fastapi==0.168.0
 pydantic==2.14.4
-anthropic==2.20.0
+anthropic==2.21.0
 psycopg[binary]==3.3.10
