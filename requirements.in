@@ -1,7 +1,7 @@
 # Runtime dependencies of the assistant service (Vercel Python function). Exact pins only.
 # Compile the locked requirements.txt with:
 #   uv pip compile requirements.in --python-version 3.12 --generate-hashes -o requirements.txt
-fastapi==0.168.0
+fastapi==0.168.4
 pydantic==2.14.4
 anthropic==2.20.0
 psycopg[binary]==3.3.10
