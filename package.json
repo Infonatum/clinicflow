@@ -27,7 +27,7 @@
     "test:py": ".venv/bin/python -m pytest -q"
   },
   "dependencies": {
-    "better-auth": "1.7.30",
+    "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
     "lucide-react": "1.91.0",
     "next": "16.5.1",
